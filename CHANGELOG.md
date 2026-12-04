@@ -1,3 +1,12 @@
+## 2.7.0
+- Expanded institution and account types for salary, deposits, brokerage, shares, funds, sukuk/bonds, gold, pension/provident fund, property and common liability accounts.
+- Expanded built-in expense categories for more detailed expense tracking.
+- Corrected Zakat liabilities: negative account balances are now included in the liability calculation instead of being ignored.
+- Added short-term and long-term repayment classification for account loans and personal borrowed debts. Short-term debts deduct the outstanding balance; long-term debts deduct up to the next 12 monthly installments.
+- Existing debt records without classification default to short-term (full outstanding balance) until the user edits/classifies the account. No existing user records are rewritten.
+- Added debt breakdowns to the Zakat overview and saved calculation history.
+- Bumped the service-worker cache to mw-v21 and profile app version to 2.7.0.
+
 ## 2.6.0
 - Added Hanafi Zakat Management with selectable Gold/Silver Nisab and user-scoped asset/history records.
 

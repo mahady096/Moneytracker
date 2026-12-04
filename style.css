@@ -346,7 +346,7 @@ button.alt,.quick-action:not(.positive){color:var(--fg)}
 .account-picker[hidden]{display:none!important}
 @media(min-width:560px){.account-picker{grid-template-columns:minmax(120px,.9fr) minmax(150px,1.1fr);align-items:center}}
 
-/* v2.6.0 — Zakat Management */
+/* v2.7.0 — Money management and Zakat liability controls */
 .zakat-tab{display:grid;gap:14px}
 .zakat-intro h3{margin:4px 0}
 .zakat-panel{background:var(--panel, #fff);border:1px solid var(--line, #e5e7eb);border-radius:16px;padding:15px;min-width:0}
@@ -370,3 +370,7 @@ button.alt,.quick-action:not(.positive){color:var(--fg)}
 @media(max-width:480px){.zakat-panel{padding:12px}.zakat-metric-row{align-items:flex-start}.zakat-metric-row b{max-width:55%}}
 
 .zakat-panel label[hidden]{display:none!important}
+
+/* v2.7.0 account-liability controls */
+#liabilityFields:not([hidden]),#dRepayFields:not([hidden]){grid-column:1/-1;min-width:0;padding:10px;border:1px solid var(--bd);border-radius:14px;background:var(--panel,transparent)}
+#liabilityFields .hint{margin:4px 0 0}

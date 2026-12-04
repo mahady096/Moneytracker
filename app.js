@@ -6,9 +6,9 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=n=>(n/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}),cents=v=>{const n=Number.parseFloat(v||0);if(!Number.isFinite(n))return 0;const c=Math.round(n*100);return Number.isSafeInteger(c)?c:0};
 const localDate=(d=new Date())=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${day}`},monthKey=(d=new Date())=>localDate(d).slice(0,7);
-const KINDS=["Bank","Mobile banking","Stock market","Insurance","Cash","Other"],TYPES=["Savings","Current","DPS (recurring deposit)","Fixed deposit","Mobile wallet (MFS)","Investment","Insurance","Loan","Credit card","Cash"],DEBT=["Loan","Credit card"];
-const CATS=["Food","Transport","Bills","Rent","Shopping","Health","Education","Entertainment","Savings","Salary","Other"],EXTRA=["categories","debts","goals"],bad=e=>alert(e.message||e);
-let dueBusy=0,dueAt=0,cfg=null,slT=null,back=3,recSub=null,recCursor=null,recFirstCursor=null,recOlder=[],recHasMore=false,recLoading=false,recPaged=false,recFrom=null,lim=50,fr=[],ea=null,es=null,uid,cur="BDT",D={institutions:[],accounts:[],records:[],scheduled:[],budgets:[],categories:[],debts:[],goals:[],zakatAssets:[],zakatSettings:[],zakatHistory:[]},L={},subs=[],due=0,autoBackupStarted=false;
+const KINDS=["Bank","Mobile banking","Stock market","Brokerage","Insurance","Government savings","Cooperative","Employer benefits","Cash","Other"],TYPES=["Savings","Current","Salary account","DPS (recurring deposit)","Fixed deposit","Recurring deposit","Mobile wallet (MFS)","Cash","Investment","Brokerage","Shares / Stocks","Mutual fund","Sukuk / Bonds","Gold","Provident fund","Pension","Insurance","Real estate","Vehicle","Loan","Personal loan","Mortgage","Auto loan","Education loan","Business loan","Credit card","Overdraft","Other asset"],DEBT=["Loan","Personal loan","Mortgage","Auto loan","Education loan","Business loan","Credit card","Overdraft"];
+const CATS=["Food","Groceries","Dining","Transport","Fuel","Vehicle maintenance","Bills","Utilities","Phone & Internet","Rent","Home maintenance","Shopping","Health","Education","Family & Kids","Personal care","Entertainment","Travel","Subscriptions","Insurance","Taxes","Fees & Charges","Gifts & Charity","Business","Debt repayment","Savings","Salary","Interest & Profit","Other"],EXTRA=["categories","debts","goals"],bad=e=>alert(e.message||e);
+let dueBusy=0,dueAt=0,cfg=null,slT=null,back=3,recSub=null,recCursor=null,recFirstCursor=null,recOlder=[],recHasMore=false,recLoading=false,recPaged=false,recFrom=null,lim=50,fr=[],ea=null,es=null,ed=null,uid,cur="BDT",D={institutions:[],accounts:[],records:[],scheduled:[],budgets:[],categories:[],debts:[],goals:[],zakatAssets:[],zakatSettings:[],zakatHistory:[]},L={},subs=[],due=0,autoBackupStarted=false;
 const show=id=>["auth","onboard","app"].forEach(s=>$("#"+s).hidden=s!==id);
 const uref=(...p)=>doc(db,"users",uid,...p),ucol=n=>collection(db,"users",uid,n),add=(n,d)=>addDoc(ucol(n),{...d,createdAt:serverTimestamp()}).catch(bad);
 const cred=()=>[auth,$("#email").value.trim(),$("#pass").value],err=e=>$("#err").textContent=e.message;
@@ -77,7 +77,7 @@ $("#reminders").innerHTML=dueSchedules.map(s=>{const days=Math.round((new Date(s
 $("#upc").innerHTML=D.scheduled.filter(s=>left(s)!==0).sort((a,b)=>a.next<b.next?-1:1).slice(0,5).map(s=>`<li><span>${esc(s.name)}<small>${s.next}</small></span><b>${fmt(s.amount)}</b></li>`).join("")||"<li>No upcoming schedules.</li>";$("#alerts").innerHTML=D.budgets.map(b=>{const v=b.cat==="Total"?exp:sp[b.cat]||0,p=v/b.limit*100;return p>=80?`<li><span>${esc(b.cat)} budget<small>${p>=100?"Over budget":"Reached "+Math.round(p)+"%"}: ${fmt(v)} of ${fmt(b.limit)}</small></span></li>`:""}).join("")||"<li>No alerts.</li>";
 $("#goals").innerHTML=D.goals.map(g=>{const pct=Math.round(g.saved/g.target*100),remaining=Math.max(0,g.target-g.saved);return`<li class="progress-item"><span><strong>${esc(g.name)}</strong><small>${fmt(g.saved)} saved of ${fmt(g.target)} · ${pct}%</small>${bar(g.saved/g.target*100)}<small>${remaining?fmt(remaining)+" to go":"Goal completed 🎉"}</small><small>Tap the progress area to add savings</small></span><button class="alt" data-gd="${g.id}" aria-label="Delete goal">×</button></li>`}).join("")||"<li>No goals yet.</li>";
 let rc=0,ow=0;D.debts.forEach(d=>{const rm=d.amount-d.paid;d.dir==="lent"?rc+=rm:ow+=rm});
-$("#debts").innerHTML=`<li><span>You will receive<small>People who owe you</small></span><b class="income">${fmt(rc)}</b></li><li><span>You owe<small>Money you must pay back</small></span><b class="expense">${fmt(ow)}</b></li>`+D.debts.map(d=>`<li data-p="${d.id}"><span>${esc(d.person)}${bar(d.paid/d.amount*100)}<small>${d.dir==="lent"?"Lent":"Borrowed"}, ${fmt(d.paid)} of ${fmt(d.amount)} settled${d.note?", "+esc(d.note):""}. Tap to record a payment</small></span><button class="alt" data-dd="${d.id}" aria-label="Delete">×</button></li>`).join("");
+$("#debts").innerHTML=`<li><span>You will receive<small>People who owe you</small></span><b class="income">${fmt(rc)}</b></li><li><span>You owe<small>Money you must pay back</small></span><b class="expense">${fmt(ow)}</b></li>`+D.debts.map(d=>`<li data-p="${d.id}"><span>${esc(d.person)}${bar(d.paid/d.amount*100)}<small>${d.dir==="lent"?"Lent":"Borrowed"}, ${fmt(d.paid)} of ${fmt(d.amount)} settled${d.dir==="borrowed"?" · "+(d.repaymentTerm==="long"?"Long-term, 12-month installments":"Short-term / due within 12 months"):""}${d.note?", "+esc(d.note):""}. Tap to record a payment</small></span><button class="alt" data-de="${d.id}" aria-label="Edit debt">Edit</button><button class="alt" data-dd="${d.id}" aria-label="Delete">×</button></li>`).join("");
 drawSmartInsights();drawRep();drawZakat();}
 function drawSmartInsights(){
  const now=new Date(),m=monthKey(),prev=new Date(now.getFullYear(),now.getMonth()-1,1),pm=monthKey(prev);
@@ -208,8 +208,8 @@ $("#rperiod").onchange=()=>{const y=new Date().getFullYear();$("#rmonth").hidden
 $("#rmonth").onchange=refreshReport;$("#ryear").onchange=refreshReport;
 $("#rcsv").onclick=()=>{const range=reportRange(),rows=[["period","type","category","account","to_account","amount","note"],...D.records.filter(r=>day(r)>=range.start&&day(r)<=range.end).map(r=>[day(r),r.type,r.category||"",nameOf(r.accountId),r.toAccountId?nameOf(r.toAccountId):"",r.amount/100,r.note||""])],q=c=>'"'+String(c).replace(/"/g,'""')+'"';dl(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv;charset=utf-8"}),`money-report-${range.key}.csv`)};
 
-function editAcc(a){ea=a.id;$("#ainst").value=a.instId||"";$("#atype").value=a.type||TYPES[0];$("#aname").value=a.name;$("#anum").value=a.num||"";$("#abal").value=Math.abs(a.balance)/100;$("#accForm").hidden=false;$("#addAcc").textContent="Update account";$("#acancel").hidden=$("#adel").hidden=false;scrollTo(0,0)}
-const endAcc=()=>{$("#accForm").hidden=true;ea=null;["aname","anum","abal"].forEach(i=>$("#"+i).value="");$("#addAcc").textContent="Add account";$("#acancel").hidden=$("#adel").hidden=true};
+function editAcc(a){ea=a.id;$("#ainst").value=a.instId||"";$("#atype").value=a.type||TYPES[0];$("#aname").value=a.name;$("#anum").value=a.num||"";$("#abal").value=Math.abs(a.balance)/100;$("#aliabilityTerm").value=a.liabilityTerm||"short";$("#aMonthlyPayment").value=a.monthlyPaymentCents?String(a.monthlyPaymentCents/100):"";updateLiabilityFields();$("#accForm").hidden=false;$("#addAcc").textContent="Update account";$("#acancel").hidden=$("#adel").hidden=false;scrollTo(0,0)}
+const endAcc=()=>{$("#accForm").hidden=true;ea=null;["aname","anum","abal","aMonthlyPayment"].forEach(i=>$("#"+i).value="");$("#aliabilityTerm").value="short";updateLiabilityFields();$("#addAcc").textContent="Add account";$("#acancel").hidden=$("#adel").hidden=true};
 function editSch(s){es=s.id;$("#sname").value=s.name;$("#samt").value=s.amount/100;$("#sfrom").value=s.fromId||"";$("#sto").value=s.toId||"";$("#scat").value=s.cat;$("#sfreq").value=s.freq;$("#sdate").value=s.next;$("#stotal").value=s.total||0;$("#sdone").value=s.done||0;$("#addSch").textContent="Update schedule";$("#scancel").hidden=false;scrollTo(0,0)}
 const endSch=()=>{es=null;$("#sname").value=$("#samt").value="";$("#stotal").value=$("#sdone").value=0;$("#addSch").textContent="Add schedule";$("#scancel").hidden=true};
 $("#acancel").onclick=endAcc;
@@ -285,7 +285,10 @@ const r={type,amount,accountId:$("#from").value,category:type==="transfer"?"":$(
 if(type==="transfer")r.toAccountId=$("#to").value;
 (er?applyEdit(D.records.find(x=>x.id===er),r,er):apply(r,1,t=>t.set(doc(ucol("records")),{...r,createdAt:serverTimestamp()}))).then(endRec).catch(bad);};
 $("#addInst").onclick=()=>{if($("#iname").value.trim())add("institutions",{name:$("#iname").value.trim(),kind:$("#ikind").value}).then(()=>$("#iname").value="")};
+function updateLiabilityFields(){const debt=DEBT.includes($("#atype").value);$("#liabilityFields").hidden=!debt;$("#aMonthlyWrap").hidden=!debt||$("#aliabilityTerm").value!=="long";}
+$("#atype").addEventListener("change",updateLiabilityFields);$("#aliabilityTerm").addEventListener("change",updateLiabilityFields);updateLiabilityFields();
 $("#addAcc").onclick=()=>{if(!$("#ainst").value||!$("#aname").value.trim())return alert("Add an institution and enter an account name.");const t=$("#atype").value,b=Math.abs(cents($("#abal").value)),d={instId:$("#ainst").value,type:t,name:$("#aname").value.trim(),num:$("#anum").value.trim(),balance:DEBT.includes(t)?-b:cents($("#abal").value)};
+if(DEBT.includes(t)){d.liabilityTerm=$("#aliabilityTerm").value;if(d.liabilityTerm==="long"){d.monthlyPaymentCents=cents($("#aMonthlyPayment").value);if(d.monthlyPaymentCents<=0)return alert("Enter the monthly installment for a long-term loan.");}else d.monthlyPaymentCents=0;}
 Promise.resolve(ea?updateDoc(uref("accounts",ea),d):add("accounts",d)).then(endAcc).catch(bad)};
 $("#addSch").onclick=()=>{const a=cents($("#samt").value);if(a<=0||!$("#sname").value.trim()||(!$("#sfrom").value&&!$("#sto").value)||$("#sfrom").value===$("#sto").value||!$("#sdate").value)return alert("Enter a name, an amount, a next due date, and different From and To accounts (leave From empty for income, To empty for an expense).");
 const d={name:$("#sname").value.trim(),amount:a,fromId:$("#sfrom").value,toId:$("#sto").value,cat:$("#scat").value,freq:$("#sfreq").value,next:$("#sdate").value,total:Math.max(0,parseInt($("#stotal").value)||0),done:Math.max(0,parseInt($("#sdone").value)||0)};
@@ -300,7 +303,12 @@ try{subs.forEach(f=>f());subs=[];const cloud=await getDocs(ucol(CLOUD_BACKUPS));
 let tt;const toast=(m,undo)=>{const e=$("#toast");e.innerHTML=esc(m)+(undo?' <button id="undo">Undo</button>':"");e.hidden=false;if(undo)$("#undo").onclick=()=>{e.hidden=true;undo()};clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,7000)};
 const bump=(col,id,field,cap,label)=>{const it=D[col].find(x=>x.id===id),v=cents(prompt(label));if(v<=0)return;updateDoc(uref(col,id),{[field]:Math.min(cap(it),it[field]+v)}).catch(bad)};
 $("#addGoal").onclick=()=>{const t=cents($("#gtarget").value),n=$("#gname").value.trim();if(!n||t<=0)return alert("Enter a goal name and a target amount.");add("goals",{name:n,target:t,saved:0}).then(()=>{$("#gname").value=$("#gtarget").value=""})};
-$("#addDebt").onclick=()=>{const a=cents($("#damt").value),n=$("#dwho").value.trim();if(!n||a<=0)return alert("Enter a person and an amount.");add("debts",{person:n,dir:$("#ddir").value,amount:a,paid:0,note:$("#dnote").value.trim()}).then(()=>{$("#dwho").value=$("#damt").value=$("#dnote").value=""})};
+function editDebt(d){ed=d.id;$("#dwho").value=d.person||"";$("#ddir").value=d.dir||"lent";$("#damt").value=Math.max(0,(Number(d.amount)||0)-(Number(d.paid)||0))/100;$("#dnote").value=d.note||"";$("#dterm").value=d.repaymentTerm||"short";$("#dMonthlyPayment").value=d.monthlyPaymentCents?String(d.monthlyPaymentCents/100):"";updateDebtFields();$("#addDebt").textContent="Update debt";$("#dcancel").hidden=false;scrollTo(0,0)}
+function endDebt(){$("#dwho").value=$("#damt").value=$("#dnote").value=$("#dMonthlyPayment").value="";$("#dterm").value="short";ed=null;$("#addDebt").textContent="Add";$("#dcancel").hidden=true;updateDebtFields()}
+function updateDebtFields(){const borrowed=$("#ddir").value==="borrowed";$("#dRepayFields").hidden=!borrowed;$("#dMonthlyWrap").hidden=!borrowed||$("#dterm").value!=="long";}
+$("#ddir").addEventListener("change",updateDebtFields);$("#dterm").addEventListener("change",updateDebtFields);updateDebtFields();
+$("#addDebt").onclick=()=>{const a=cents($("#damt").value),n=$("#dwho").value.trim(),dir=$("#ddir").value;if(!n||a<=0)return alert("Enter a person and an amount.");const old=ed?D.debts.find(x=>x.id===ed):null,item={person:n,dir,amount:a+(old?.paid||0),paid:old?.paid||0,note:$("#dnote").value.trim()};if(dir==="borrowed"){item.repaymentTerm=$("#dterm").value;if(item.repaymentTerm==="long"){item.monthlyPaymentCents=cents($("#dMonthlyPayment").value);if(item.monthlyPaymentCents<=0)return alert("Enter the monthly installment for a long-term debt.");}else item.monthlyPaymentCents=0;}Promise.resolve(ed?updateDoc(uref("debts",ed),item):add("debts",item)).then(endDebt).catch(bad)};
+$("#dcancel").onclick=endDebt;
 const lk=()=>"mwpin:"+uid,H=async p=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("mw:"+uid+p)))].map(b=>b.toString(16).padStart(2,"0")).join("");
 function lock(){if(uid&&localStorage.getItem(lk())){$("#lock").hidden=false;$("#pin").value="";$("#pinerr").textContent="";$("#pin").focus()}}
 $("#unlock").onclick=async()=>{if(await H($("#pin").value)===localStorage.getItem(lk()))$("#lock").hidden=true;else $("#pinerr").textContent="Wrong PIN."};
@@ -308,10 +316,10 @@ $("#setpin").onclick=async()=>{const p=prompt("Choose a 4 to 8 digit PIN");if(!p
 $("#rmpin").onclick=()=>{localStorage.removeItem(lk());alert("PIN removed.")};
 $("#forgotpin").onclick=()=>{localStorage.removeItem(lk());$("#lock").hidden=true;signOut(auth)};
 let hid=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>30000)lock()});
-document.onclick=e=>{const el=e.target.closest("[data-id],[data-s],[data-b],[data-a],[data-e],[data-n],[data-r],[data-i],[data-c],[data-g],[data-gd],[data-p],[data-dd]"),d=el?el.dataset:{},r=D.records.find(x=>x.id===d.id);
+document.onclick=e=>{const el=e.target.closest("[data-id],[data-s],[data-b],[data-a],[data-e],[data-n],[data-r],[data-i],[data-c],[data-g],[data-gd],[data-p],[data-dd],[data-de]"),d=el?el.dataset:{},r=D.records.find(x=>x.id===d.id);
 if(r&&confirm("Delete this record? The balance will be restored."))apply(r,-1,t=>t.delete(uref("records",r.id))).then(()=>toast("Record deleted.",()=>{const{id,...x}=r;apply(x,1,t=>t.set(uref("records",id),x)).catch(bad)})).catch(bad);
 if(d.s&&confirm("Delete this schedule?"))deleteDoc(uref("scheduled",d.s)).catch(bad);else if(d.e)editSch(D.scheduled.find(x=>x.id===d.e));
-if(d.b)deleteDoc(uref("budgets",d.b)).catch(bad);if(d.c&&confirm("Delete this category? Existing records keep its name."))deleteDoc(uref("categories",d.c)).catch(bad);if(d.g)bump("goals",d.g,"saved",x=>x.target,"Amount to add to this goal:");if(d.p)bump("debts",d.p,"paid",x=>x.amount,"Payment amount received or paid:");if(d.gd&&confirm("Delete this goal?"))deleteDoc(uref("goals",d.gd)).catch(bad);if(d.dd&&confirm("Delete this entry?"))deleteDoc(uref("debts",d.dd)).catch(bad);if(d.r)editRec(D.records.find(x=>x.id===d.r));if(d.i)editInst(d.i);if(d.n)newAcc(d.n);if(d.a)editAcc(D.accounts.find(x=>x.id===d.a));};
+if(d.b)deleteDoc(uref("budgets",d.b)).catch(bad);if(d.c&&confirm("Delete this category? Existing records keep its name."))deleteDoc(uref("categories",d.c)).catch(bad);if(d.g)bump("goals",d.g,"saved",x=>x.target,"Amount to add to this goal:");if(d.de)editDebt(D.debts.find(x=>x.id===d.de));else if(d.dd&&confirm("Delete this entry?"))deleteDoc(uref("debts",d.dd)).catch(bad);else if(d.p)bump("debts",d.p,"paid",x=>x.amount,"Payment amount received or paid:");if(d.gd&&confirm("Delete this goal?"))deleteDoc(uref("goals",d.gd)).catch(bad);if(d.r)editRec(D.records.find(x=>x.id===d.r));if(d.i)editInst(d.i);if(d.n)newAcc(d.n);if(d.a)editAcc(D.accounts.find(x=>x.id===d.a));};
 
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&uid&&L.accounts&&L.scheduled&&!dueBusy&&Date.now()-dueAt>60000){dueBusy=1;dueAt=Date.now();runDue().catch(()=>{}).finally(()=>dueBusy=0)}});
 async function loadSite(){const k="mw:site";try{const c=JSON.parse(localStorage.getItem(k)||"null");if(c&&Date.now()-c.t<6*36e5){cfg=c.d;drawSite();return}}catch(e){}
@@ -325,8 +333,8 @@ if(sl.length>1)slT=setInterval(()=>{if(document.hidden)return;const w=box.client
 async function checkAccount(){const isSuperAdmin=auth.currentUser?.emailVerified===true&&(auth.currentUser?.email||"").toLowerCase()==="admin.moneytracker@gmail.com";$("#adminBtn").hidden=true;try{const pr=doc(db,"profiles",uid),[s,ban]=await Promise.all([getDoc(pr),getDoc(doc(db,"blockedUsers",uid))]),d=s.exists()?s.data():null;
 if((d&&d.blocked)||ban.exists()){alert("Your account has been suspended. Please contact the administrator.");localStorage.removeItem("mw:chk:"+uid);localStorage.removeItem("mw:adm:"+uid);signOut(auth);return}
 const em=auth.currentUser.email||"";
-if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.6.0"});}
-else if(Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.6.0"})}catch(e){}
+if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.7.0"});}
+else if(Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.7.0"})}catch(e){}
 if(isSuperAdmin){try{const ad=(await getDoc(doc(db,"admins",uid))).exists();$("#adminBtn").hidden=!ad;localStorage.setItem("mw:adm:"+uid,ad?"1":"0")}catch(e){$("#adminBtn").hidden=true}}else{$("#adminBtn").hidden=true;localStorage.removeItem("mw:adm:"+uid)}}
 let msgAt=0;async function loadMsgs(force){if(!force&&Date.now()-msgAt<60000)return;msgAt=Date.now();try{const s=await getDocs(query(collection(db,"messages"),where("uid","==",uid),limit(50))),l=s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||0));$("#myMsgs").innerHTML=l.map(m=>`<li><span>${esc(m.text)}<small>${m.createdAt?m.createdAt.toDate().toLocaleString():"sending"}${m.reply?", Admin reply: "+esc(m.reply):", awaiting reply"}</small></span></li>`).join("")||"<li>No messages yet.</li>"}catch(e){$("#myMsgs").innerHTML="<li>Messages are unavailable right now.</li>"}}
 $("#msgSend").onclick=async()=>{const t=$("#msgText").value.trim(),k="mwmsg:"+uid;if(!t)return alert("Write a message first.");if(Date.now()-(+localStorage.getItem(k)||0)<30000)return alert("Please wait a moment before sending another message.");try{await addDoc(collection(db,"messages"),{uid,email:auth.currentUser.email||"",text:t.slice(0,1000),status:"new",createdAt:serverTimestamp()});localStorage.setItem(k,Date.now());$("#msgText").value="";alert("Message sent to the admin.");loadMsgs(true)}catch(e){bad(e)}};
@@ -389,7 +397,7 @@ document.addEventListener("click", event => {
 });
 
 
-// Zakat Management v2.6.0 — user-owned inputs are stored separately from existing finance records.
+// Zakat Management v2.7.0 — user-owned inputs are stored separately from existing finance records.
 const ZAKAT_GOLD_NISAB_GRAMS=87.48,ZAKAT_SILVER_NISAB_GRAMS=612.36;
 const zMoney=n=>fmt(Math.round(Number(n)||0))+" "+cur;
 const zNum=id=>Math.max(0,Number($("#"+id)?.value)||0);
@@ -402,16 +410,29 @@ function zMetalValue(a,s){
 function zCalc(){
  const s=zSettings();
  const accountTotal=D.accounts.reduce((v,a)=>v+Math.max(0,Number(a.balance)||0),0);
+ const accountDebtTotal=D.accounts.reduce((v,a)=>v+Math.max(0,-(Number(a.balance)||0)),0);
+ const accountDebtDeduction=D.accounts.reduce((v,a)=>{
+   const outstanding=Math.max(0,-(Number(a.balance)||0));if(!outstanding)return v;
+   const term=a.liabilityTerm||"short"; // Legacy accounts default to fully due until the user classifies them.
+   const deduction=term==="long"?Math.min(outstanding,Math.max(0,Number(a.monthlyPaymentCents)||0)*12):outstanding;
+   return v+deduction;
+ },0);
  const lent=D.debts.filter(d=>d.dir==="lent").reduce((v,d)=>v+Math.max(0,(Number(d.amount)||0)-(Number(d.paid)||0)),0);
- const borrowed=D.debts.filter(d=>d.dir==="borrowed").reduce((v,d)=>v+Math.max(0,(Number(d.amount)||0)-(Number(d.paid)||0)),0);
+ const borrowedTotal=D.debts.filter(d=>d.dir==="borrowed").reduce((v,d)=>v+Math.max(0,(Number(d.amount)||0)-(Number(d.paid)||0)),0);
+ const borrowedDeduction=D.debts.filter(d=>d.dir==="borrowed").reduce((v,d)=>{
+   const outstanding=Math.max(0,(Number(d.amount)||0)-(Number(d.paid)||0));
+   const term=d.repaymentTerm||"short";
+   return v+(term==="long"?Math.min(outstanding,Math.max(0,Number(d.monthlyPaymentCents)||0)*12):outstanding);
+ },0);
  let extra=0;
  D.zakatAssets.forEach(a=>{
    if(a.type==="gold"||a.type==="silver")extra+=zMetalValue(a,s);
-   else if(a.type==="receivable"&&a.status==="uncertain"){} 
+   else if(a.type==="receivable"&&a.status==="uncertain"){}
    else extra+=Math.max(0,Number(a.valueCents)||0);
  });
  const assets=accountTotal+lent+extra;
- const liabilities=borrowed+Math.max(0,Number(s.manualLiabilitiesCents)||0);
+ const manual=Math.max(0,Number(s.manualLiabilitiesCents)||0);
+ const liabilities=accountDebtDeduction+borrowedDeduction+manual;
  const net=Math.max(0,assets-liabilities);
  const goldNisab=Math.round(ZAKAT_GOLD_NISAB_GRAMS*(Number(s.goldPriceCents)||0));
  const silverNisab=Math.round(ZAKAT_SILVER_NISAB_GRAMS*(Number(s.silverPriceCents)||0));
@@ -420,7 +441,7 @@ function zCalc(){
  const dueDate=s.dueDate||"";
  const due=!!dueDate&&dueDate<=localDate();
  const payable=eligible&&due?Math.round(net*0.025):0;
- return {accountTotal,lent,borrowed,extra,assets,liabilities,net,goldNisab,silverNisab,selected,eligible,dueDate,due,payable};
+ return {accountTotal,accountDebtTotal,accountDebtDeduction,lent,borrowedTotal,borrowedDeduction,extra,assets,manual,liabilities,net,goldNisab,silverNisab,selected,eligible,dueDate,due,payable};
 }
 function drawZakat(){
  const s=zSettings(),c=zCalc();
@@ -433,7 +454,10 @@ function drawZakat(){
  document.querySelectorAll(".zCurrency").forEach(e=>e.textContent=cur);
  $("#zAccountTotal").textContent=zMoney(c.accountTotal);
  $("#zLentTotal").textContent=zMoney(c.lent);
- $("#zBorrowedTotal").textContent=zMoney(c.borrowed);
+ $("#zAccountDebtTotal").textContent=zMoney(c.accountDebtTotal);
+ $("#zAccountDebtDeduction").textContent=zMoney(c.accountDebtDeduction);
+ $("#zBorrowedTotal").textContent=zMoney(c.borrowedTotal);
+ $("#zBorrowedDeduction").textContent=zMoney(c.borrowedDeduction);
  $("#zAssetsTotal").textContent=zMoney(c.assets);
  $("#zDebtsTotal").textContent=zMoney(c.liabilities);
  $("#zNetTotal").textContent=zMoney(c.net);
@@ -490,7 +514,7 @@ $("#zAddAsset").onclick=async()=>{
 $("#zSaveHistory").onclick=async()=>{
  const c=zCalc(),s=zSettings();
  if(!s.goldPriceCents||!s.silverPriceCents||!s.dueDate)return alert("Save both metal prices and your Zakat due date first.");
- const snap={method:"hanafi",nisab:s.nisab||"silver",goldPriceCents:s.goldPriceCents,silverPriceCents:s.silverPriceCents,dueDate:s.dueDate,assets:c.assets,liabilities:c.liabilities,net:c.net,nisabAmount:c.selected,payable:c.payable,createdAt:serverTimestamp()};
+ const snap={method:"hanafi",nisab:s.nisab||"silver",goldPriceCents:s.goldPriceCents,silverPriceCents:s.silverPriceCents,dueDate:s.dueDate,assets:c.assets,accountDebtTotal:c.accountDebtTotal,accountDebtDeduction:c.accountDebtDeduction,borrowedTotal:c.borrowedTotal,borrowedDeduction:c.borrowedDeduction,manualLiabilities:c.manual,liabilities:c.liabilities,net:c.net,nisabAmount:c.selected,payable:c.payable,createdAt:serverTimestamp()};
  try{await addDoc(ucol("zakatHistory"),snap);alert("Zakat calculation saved.");}
  catch(e){bad(e);}
 };

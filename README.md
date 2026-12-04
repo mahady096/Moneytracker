@@ -62,3 +62,9 @@ This source package has passed static JavaScript syntax and archive-integrity ch
 - Offline launch, service-worker update, exports and Android TWA navigation.
 
 Do not deploy new Firestore rules until you have reviewed them and retained a separate backup of production data.
+
+
+## Version 2.7.0
+- Expanded account and institution types, plus expense categories.
+- Fixed Zakat deductions for negative account balances and added short-term / long-term debt classification with a 12-month installment cap.
+- See `RELEASE-NOTES-2.7.0.md` for testing and legacy-data behavior.
