@@ -374,3 +374,12 @@ button.alt,.quick-action:not(.positive){color:var(--fg)}
 /* v2.7.0 account-liability controls */
 #liabilityFields:not([hidden]),#dRepayFields:not([hidden]){grid-column:1/-1;min-width:0;padding:10px;border:1px solid var(--bd);border-radius:14px;background:var(--panel,transparent)}
 #liabilityFields .hint{margin:4px 0 0}
+
+/* Account-type smart fields and interactive cash-flow bars */
+#accountTypeFields{margin:12px 0;padding:12px;border:1px solid var(--line,#d0d5dd);border-radius:12px}
+#accountTypeFields label{display:flex;flex-direction:column;gap:6px;font-size:.9rem}
+#accountTypeFields input,#accountTypeFields select{width:100%;min-width:0}
+.chart-detail{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--surface-2,#f2f4f7)}
+#cashflow .ch rect[data-flow]{cursor:pointer;stroke:transparent;stroke-width:2;touch-action:manipulation}
+#cashflow .ch rect[data-flow]:focus{outline:none;stroke:currentColor}
+#cashflow .ch rect[data-flow]:active{opacity:.72}

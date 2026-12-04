@@ -7,6 +7,26 @@ const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&"
 const fmt=n=>(n/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}),cents=v=>{const n=Number.parseFloat(v||0);if(!Number.isFinite(n))return 0;const c=Math.round(n*100);return Number.isSafeInteger(c)?c:0};
 const localDate=(d=new Date())=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${day}`},monthKey=(d=new Date())=>localDate(d).slice(0,7);
 const KINDS=["Bank","Mobile banking","Stock market","Brokerage","Insurance","Government savings","Cooperative","Employer benefits","Cash","Other"],TYPES=["Savings","Current","Salary account","DPS (recurring deposit)","Fixed deposit","Recurring deposit","Mobile wallet (MFS)","Cash","Investment","Brokerage","Shares / Stocks","Mutual fund","Sukuk / Bonds","Gold","Provident fund","Pension","Insurance","Real estate","Vehicle","Loan","Personal loan","Mortgage","Auto loan","Education loan","Business loan","Credit card","Overdraft","Other asset"],DEBT=["Loan","Personal loan","Mortgage","Auto loan","Education loan","Business loan","Credit card","Overdraft"];
+const ACCOUNT_META_FIELDS={
+ "Gold":[["weightGrams","Weight (grams)","number","0.001"],["purity","Purity / karat","select","24,22,21,18"],["pricePerGram","Market price per gram","number","0.01"]],
+ "Silver":[["weightGrams","Weight (grams)","number","0.001"],["purity","Purity (%)","select","99.9,92.5,80"],["pricePerGram","Market price per gram","number","0.01"]],
+ "Savings":[["interestRate","Annual interest / profit rate (%)","number","0.01"]],
+ "Current":[["interestRate","Annual interest / profit rate (%)","number","0.01"]],
+ "Salary account":[["interestRate","Annual interest / profit rate (%)","number","0.01"]],
+ "DPS (recurring deposit)":[["monthlyDeposit","Monthly deposit amount","number","0.01"],["maturityDate","Maturity date","date",""]],
+ "Fixed deposit":[["interestRate","Annual interest / profit rate (%)","number","0.01"],["maturityDate","Maturity date","date",""]],
+ "Recurring deposit":[["monthlyDeposit","Monthly deposit amount","number","0.01"],["maturityDate","Maturity date","date",""]],
+ "Investment":[["units","Units held","number","0.0001"],["purchasePrice","Average purchase price per unit","number","0.01"],["currentPrice","Current market price per unit","number","0.01"]],
+ "Brokerage":[["units","Units held","number","0.0001"],["purchasePrice","Average purchase price per unit","number","0.01"],["currentPrice","Current market price per unit","number","0.01"]],
+ "Shares / Stocks":[["units","Shares held","number","0.0001"],["purchasePrice","Average purchase price per share","number","0.01"],["currentPrice","Current market price per share","number","0.01"]],
+ "Mutual fund":[["units","Units held","number","0.0001"],["purchasePrice","Average purchase price per unit","number","0.01"],["currentPrice","Current NAV per unit","number","0.01"]],
+ "Sukuk / Bonds":[["units","Units / face value count","number","0.0001"],["purchasePrice","Purchase price per unit","number","0.01"],["currentPrice","Current value per unit","number","0.01"],["maturityDate","Maturity date","date",""]],
+ "Provident fund":[["employeeContribution","Employee contribution balance","number","0.01"],["employerContribution","Employer contribution balance","number","0.01"],["withdrawable","Currently withdrawable?","select","Yes,No"]],
+ "Pension":[["withdrawable","Currently withdrawable?","select","Yes,No"]],
+ "Insurance":[["policyType","Policy type","text",""],["maturityDate","Maturity date","date",""]],
+ "Real estate":[["propertyUse","Property use","select","Personal use,Rental,For resale"],["purchaseValue","Purchase value","number","0.01"],["currentValue","Current estimated value","number","0.01"]],
+ "Vehicle":[["purchaseValue","Purchase value","number","0.01"],["currentValue","Current estimated value","number","0.01"]]
+};
 const CATS=["Food","Groceries","Dining","Transport","Fuel","Vehicle maintenance","Bills","Utilities","Phone & Internet","Rent","Home maintenance","Shopping","Health","Education","Family & Kids","Personal care","Entertainment","Travel","Subscriptions","Insurance","Taxes","Fees & Charges","Gifts & Charity","Business","Debt repayment","Savings","Salary","Interest & Profit","Other"],EXTRA=["categories","debts","goals"],bad=e=>alert(e.message||e);
 let dueBusy=0,dueAt=0,cfg=null,slT=null,back=3,recSub=null,recCursor=null,recFirstCursor=null,recOlder=[],recHasMore=false,recLoading=false,recPaged=false,recFrom=null,lim=50,fr=[],ea=null,es=null,ed=null,uid,cur="BDT",D={institutions:[],accounts:[],records:[],scheduled:[],budgets:[],categories:[],debts:[],goals:[],zakatAssets:[],zakatSettings:[],zakatHistory:[]},L={},subs=[],due=0,autoBackupStarted=false;
 const show=id=>["auth","onboard","app"].forEach(s=>$("#"+s).hidden=s!==id);
@@ -139,8 +159,16 @@ function sline(s){const r=left(s);if(r===0)return"completed, "+s.total+"/"+s.tot
 const PAL=["#0f766e","#3cc4b8","#f59e0b","#ef4444","#6366f1","#ec4899","#84cc16","#0ea5e9","#a855f7","#94a3b8"];
 const donut=en=>{const t=en.reduce((s,e)=>s+e[1],0);if(!t)return"<p class='hint'>No data yet.</p>";let o=25;const seg=en.map((e,i)=>{const p=e[1]/t*100,c=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${PAL[i%10]}" stroke-width="6" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${o}"/>`;o-=p;return c}).join("");return`<div class="dn"><svg viewBox="0 0 42 42" role="img" aria-label="Chart">${seg}</svg><ul>${en.map((e,i)=>`<li><span><i class="sw" style="background:${PAL[i%10]}"></i>${esc(e[0])}</span><b>${fmt(e[1])} <small>${Math.round(e[1]/t*100)}%</small></b></li>`).join("")}</ul></div>`};
 const lastMonths=n=>{const d=new Date(),a=[];for(let i=n-1;i>=0;i--)a.push(monthKey(new Date(d.getFullYear(),d.getMonth()-i,1)));return a};
-const bars=()=>{const ms=lastMonths(6),S=Object.fromEntries(ms.map(k=>[k,[0,0]]));D.records.forEach(r=>{const k=day(r).slice(0,7);if(S[k]&&r.type!=="transfer")S[k][r.type==="income"?0:1]+=r.amount});const mx=Math.max(1,...ms.flatMap(k=>S[k]));
-return`<svg class="ch" viewBox="0 0 300 140" role="img" aria-label="Income vs expense">${ms.map((k,i)=>{const x=10+i*48,a=S[k][0]/mx*100,b=S[k][1]/mx*100;return`<rect x="${x}" y="${110-a}" width="18" height="${a}" rx="2" fill="#0f766e"/><rect x="${x+20}" y="${110-b}" width="18" height="${b}" rx="2" fill="#ef4444"/><text x="${x+19}" y="128" text-anchor="middle" font-size="9">${k.slice(2)}</text>`}).join("")}</svg><p class="hint"><i class="sw" style="background:#0f766e;margin-left:0"></i>Income<i class="sw" style="background:#ef4444"></i>Expense</p>`};
+const bars=()=>{
+ const ms=lastMonths(6),S=Object.fromEntries(ms.map(k=>[k,[0,0]]));
+ D.records.forEach(r=>{const k=day(r).slice(0,7);if(S[k]&&r.type!=="transfer")S[k][r.type==="income"?0:1]+=r.amount});
+ const mx=Math.max(1,...ms.flatMap(k=>S[k]));
+ return `<svg class="ch" viewBox="0 0 300 140" role="group" aria-label="Income vs expense, tap a bar to view its value">${ms.map((k,i)=>{
+  const x=10+i*48,a=S[k][0]/mx*100,b=S[k][1]/mx*100;
+  const income=fmt(S[k][0])+" "+cur,expense=fmt(S[k][1])+" "+cur;
+  return `<rect data-flow="income" data-month="${k}" x="${x}" y="${110-a}" width="18" height="${Math.max(a,1)}" rx="2" fill="#0f766e" tabindex="0" role="button" aria-label="${k} income ${income}"><title>${k} Income: ${income}</title></rect><rect data-flow="expense" data-month="${k}" x="${x+20}" y="${110-b}" width="18" height="${Math.max(b,1)}" rx="2" fill="#ef4444" tabindex="0" role="button" aria-label="${k} expense ${expense}"><title>${k} Expense: ${expense}</title></rect><text x="${x+19}" y="128" text-anchor="middle" font-size="9">${k.slice(2)}</text>`;
+ }).join("")}</svg><p class="hint"><i class="sw" style="background:#0f766e;margin-left:0"></i>Income<i class="sw" style="background:#ef4444"></i>Expense</p>`;
+};
 const trend=()=>{const ms=lastMonths(12),nw=D.accounts.reduce((s,a)=>s+a.balance,0),v=ms.map(k=>nw-D.records.reduce((s,r)=>r.type!=="transfer"&&day(r).slice(0,7)>k?s+eff(r):s,0)),mn=Math.min(...v),mx=Math.max(...v),y=x=>105-(x-mn)/((mx-mn)||1)*85;
 return`<svg class="ch" viewBox="0 0 300 135" role="img" aria-label="Net worth trend"><polyline fill="none" stroke="#0f766e" stroke-width="2" points="${v.map((x,i)=>(10+i*25.4).toFixed(1)+","+y(x).toFixed(1)).join(" ")}"/><text x="10" y="12" font-size="9">${fmt(mx)}</text><text x="10" y="118" font-size="9">${fmt(mn)}</text><text x="10" y="131" font-size="9">${ms[0]}</text><text x="290" y="131" font-size="9" text-anchor="end">${ms[11]}</text></svg>`};
 const charts=X=>`<h3>Expense by category</h3>${donut(Object.entries(X).sort((a,b)=>b[1]-a[1]))}<h3>Income vs expense, last 6 months</h3>${bars()}<h3>Net worth trend, 12 months</h3>${trend()}<h3>Assets by account type</h3>${donut(Object.entries(D.accounts.filter(a=>a.balance>0).reduce((o,a)=>(o[a.type||"Other"]=(o[a.type||"Other"]||0)+a.balance,o),{})).sort((a,b)=>b[1]-a[1]))}`;
@@ -208,7 +236,7 @@ $("#rperiod").onchange=()=>{const y=new Date().getFullYear();$("#rmonth").hidden
 $("#rmonth").onchange=refreshReport;$("#ryear").onchange=refreshReport;
 $("#rcsv").onclick=()=>{const range=reportRange(),rows=[["period","type","category","account","to_account","amount","note"],...D.records.filter(r=>day(r)>=range.start&&day(r)<=range.end).map(r=>[day(r),r.type,r.category||"",nameOf(r.accountId),r.toAccountId?nameOf(r.toAccountId):"",r.amount/100,r.note||""])],q=c=>'"'+String(c).replace(/"/g,'""')+'"';dl(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv;charset=utf-8"}),`money-report-${range.key}.csv`)};
 
-function editAcc(a){ea=a.id;$("#ainst").value=a.instId||"";$("#atype").value=a.type||TYPES[0];$("#aname").value=a.name;$("#anum").value=a.num||"";$("#abal").value=Math.abs(a.balance)/100;$("#aliabilityTerm").value=a.liabilityTerm||"short";$("#aMonthlyPayment").value=a.monthlyPaymentCents?String(a.monthlyPaymentCents/100):"";updateLiabilityFields();$("#accForm").hidden=false;$("#addAcc").textContent="Update account";$("#acancel").hidden=$("#adel").hidden=false;scrollTo(0,0)}
+function editAcc(a){ea=a.id;$("#ainst").value=a.instId||"";$("#atype").value=a.type||TYPES[0];$("#aname").value=a.name;$("#anum").value=a.num||"";$("#abal").value=Math.abs(a.balance)/100;$("#aliabilityTerm").value=a.liabilityTerm||"short";$("#aMonthlyPayment").value=a.monthlyPaymentCents?String(a.monthlyPaymentCents/100):"";updateLiabilityFields();fillAccountMeta(a.accountMeta||{});$("#accForm").hidden=false;$("#addAcc").textContent="Update account";$("#acancel").hidden=$("#adel").hidden=false;scrollTo(0,0)}
 const endAcc=()=>{$("#accForm").hidden=true;ea=null;["aname","anum","abal","aMonthlyPayment"].forEach(i=>$("#"+i).value="");$("#aliabilityTerm").value="short";updateLiabilityFields();$("#addAcc").textContent="Add account";$("#acancel").hidden=$("#adel").hidden=true};
 function editSch(s){es=s.id;$("#sname").value=s.name;$("#samt").value=s.amount/100;$("#sfrom").value=s.fromId||"";$("#sto").value=s.toId||"";$("#scat").value=s.cat;$("#sfreq").value=s.freq;$("#sdate").value=s.next;$("#stotal").value=s.total||0;$("#sdone").value=s.done||0;$("#addSch").textContent="Update schedule";$("#scancel").hidden=false;scrollTo(0,0)}
 const endSch=()=>{es=null;$("#sname").value=$("#samt").value="";$("#stotal").value=$("#sdone").value=0;$("#addSch").textContent="Add schedule";$("#scancel").hidden=true};
@@ -285,9 +313,38 @@ const r={type,amount,accountId:$("#from").value,category:type==="transfer"?"":$(
 if(type==="transfer")r.toAccountId=$("#to").value;
 (er?applyEdit(D.records.find(x=>x.id===er),r,er):apply(r,1,t=>t.set(doc(ucol("records")),{...r,createdAt:serverTimestamp()}))).then(endRec).catch(bad);};
 $("#addInst").onclick=()=>{if($("#iname").value.trim())add("institutions",{name:$("#iname").value.trim(),kind:$("#ikind").value}).then(()=>$("#iname").value="")};
-function updateLiabilityFields(){const debt=DEBT.includes($("#atype").value);$("#liabilityFields").hidden=!debt;$("#aMonthlyWrap").hidden=!debt||$("#aliabilityTerm").value!=="long";}
+function updateLiabilityFields(){
+ const type=$("#atype").value,debt=DEBT.includes(type),fields=ACCOUNT_META_FIELDS[type]||[];
+ $("#liabilityFields").hidden=!debt;$("#aMonthlyWrap").hidden=!debt||$("#aliabilityTerm").value!=="long";
+ const box=$("#accountTypeFields");
+ box.hidden=!fields.length;
+ box.innerHTML=fields.map(([key,label,kind,extra])=>{
+   const id="am_"+key;
+   if(kind==="select")return `<label>${esc(label)}<select id="${id}">${extra.split(",").map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("")}</select></label>`;
+   return `<label>${esc(label)}<input id="${id}" type="${kind}" ${kind==="number"?`min="0" step="${extra}"`:""}></label>`;
+ }).join("");
+ if(fields.length)box.insertAdjacentHTML("afterbegin",'<p class="hint" style="grid-column:1/-1">Optional details for this account type. The account balance above remains the value used in your overall totals; avoid entering the same asset twice.</p>');
+}
+function readAccountMeta(){
+ const type=$("#atype").value,meta={};
+ (ACCOUNT_META_FIELDS[type]||[]).forEach(([key,,kind])=>{const el=$("#am_"+key);if(!el)return;const v=el.value;if(v!=="")meta[key]=kind==="number"?Number(v):v;});
+ return meta;
+}
+function fillAccountMeta(meta={}){
+ Object.entries(meta||{}).forEach(([key,value])=>{const el=$("#am_"+key);if(el&&value!==undefined&&value!==null)el.value=String(value);});
+}
+$("#cashflow").addEventListener("click",e=>{
+ const bar=e.target.closest("[data-flow][data-month]");if(!bar)return;
+ const month=bar.dataset.month,kind=bar.dataset.flow;
+ const amount=D.records.filter(r=>r.type===kind&&day(r).slice(0,7)===month).reduce((s,r)=>s+r.amount,0);
+ const label=kind==="income"?"Income":"Expense";
+ $("#cashflowDetail").textContent=`${new Date(month+"-02T00:00:00").toLocaleDateString(undefined,{month:"long",year:"numeric"})} · ${label}: ${fmt(amount)} ${cur}`;
+});
+$("#cashflow").addEventListener("keydown",e=>{
+ if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-flow][data-month]")){e.preventDefault();e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}));}
+});
 $("#atype").addEventListener("change",updateLiabilityFields);$("#aliabilityTerm").addEventListener("change",updateLiabilityFields);updateLiabilityFields();
-$("#addAcc").onclick=()=>{if(!$("#ainst").value||!$("#aname").value.trim())return alert("Add an institution and enter an account name.");const t=$("#atype").value,b=Math.abs(cents($("#abal").value)),d={instId:$("#ainst").value,type:t,name:$("#aname").value.trim(),num:$("#anum").value.trim(),balance:DEBT.includes(t)?-b:cents($("#abal").value)};
+$("#addAcc").onclick=()=>{if(!$("#ainst").value||!$("#aname").value.trim())return alert("Add an institution and enter an account name.");const t=$("#atype").value,b=Math.abs(cents($("#abal").value)),d={instId:$("#ainst").value,type:t,name:$("#aname").value.trim(),num:$("#anum").value.trim(),balance:DEBT.includes(t)?-b:cents($("#abal").value),accountMeta:readAccountMeta()};
 if(DEBT.includes(t)){d.liabilityTerm=$("#aliabilityTerm").value;if(d.liabilityTerm==="long"){d.monthlyPaymentCents=cents($("#aMonthlyPayment").value);if(d.monthlyPaymentCents<=0)return alert("Enter the monthly installment for a long-term loan.");}else d.monthlyPaymentCents=0;}
 Promise.resolve(ea?updateDoc(uref("accounts",ea),d):add("accounts",d)).then(endAcc).catch(bad)};
 $("#addSch").onclick=()=>{const a=cents($("#samt").value);if(a<=0||!$("#sname").value.trim()||(!$("#sfrom").value&&!$("#sto").value)||$("#sfrom").value===$("#sto").value||!$("#sdate").value)return alert("Enter a name, an amount, a next due date, and different From and To accounts (leave From empty for income, To empty for an expense).");
