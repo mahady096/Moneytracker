@@ -1,3 +1,9 @@
+## 2.6.0
+- Added Hanafi Zakat Management with selectable Gold/Silver Nisab and user-scoped asset/history records.
+
+## 2.5.5
+- Added searchable A–Z account selectors for transfers.
+
 ## 2.5.4 — Dashboard summary details
 - Added clickable Assets, Debts, Income and Spent cards with read-only detail lists.
 - Updated service-worker cache namespace to `mw-v18`.

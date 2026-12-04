@@ -67,6 +67,27 @@ service cloud.firestore {
           && request.resource.data.paid is int && request.resource.data.paid >= 0
           && request.resource.data.paid <= request.resource.data.amount;
       }
+      match /zakatAssets/{id} {
+        allow read, delete: if activeUser(uid);
+        allow create, update: if activeUser(uid)
+          && request.resource.data.type in ['gold', 'silver', 'trade_property', 'inventory', 'investment', 'receivable']
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 80;
+      }
+      match /zakatSettings/{id} {
+        allow read: if activeUser(uid);
+        allow create, update: if activeUser(uid)
+          && request.resource.data.nisab in ['gold', 'silver'];
+        allow delete: if activeUser(uid);
+      }
+      match /zakatHistory/{id} {
+        allow read, delete: if activeUser(uid);
+        allow create: if activeUser(uid)
+          && request.resource.data.method == 'hanafi'
+          && request.resource.data.payable is int
+          && request.resource.data.net is int;
+      }
       match /goals/{id} {
         allow read, delete: if activeUser(uid);
         allow create, update: if activeUser(uid)

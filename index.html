@@ -16,15 +16,85 @@
 <div class="tab" id="t-acc" hidden><button id="showInst" class="alt">+ Add institution</button><div id="instForm" hidden><h3>Add institution</h3><div class="row"><input id="iname" placeholder="Name, e.g. City Bank"><select id="ikind"></select><button id="addInst">Add</button></div></div>
 <div id="accForm" hidden><h3>Account details</h3><div class="grid"><select id="ainst"></select><select id="atype"></select><input id="aname" placeholder="Account name"><input id="anum" placeholder="Account number (optional)"><input id="abal" type="number" step="0.01" placeholder="Balance (amount owed for loans and cards)"><button id="addAcc">Add account</button><button id="acancel" class="alt" hidden>Cancel edit</button><button id="adel" class="alt" hidden>Delete account</button></div></div>
 <div id="insts"></div></div>
-<div class="tab" id="t-rec" hidden><h3>Add record</h3><div class="grid"><select id="type"><option>expense</option><option>income</option><option>transfer</option></select><input id="amt" type="number" step="0.01" placeholder="Amount"><select id="from"></select><select id="to"></select><select id="cat"></select><input id="date" type="date"><input id="note" placeholder="Note (optional)"><button id="save">Save record</button><button id="rcancel" class="alt" hidden>Cancel edit</button></div>
+<div class="tab" id="t-rec" hidden><h3>Add record</h3><div class="grid"><select id="type"><option>expense</option><option>income</option><option>transfer</option></select><input id="amt" type="number" step="0.01" placeholder="Amount"><div class="account-picker" id="fromPicker"><input id="fromSearch" type="search" placeholder="Search source account..." aria-label="Search source account"><select id="from" aria-label="From account"></select></div><div class="account-picker" id="toPicker" hidden><input id="toSearch" type="search" placeholder="Search destination account..." aria-label="Search destination account"><select id="to" aria-label="To account"></select></div><select id="cat"></select><input id="date" type="date"><input id="note" placeholder="Note (optional)"><button id="save">Save record</button><button id="rcancel" class="alt" hidden>Cancel edit</button></div>
 <h3>Records</h3><p class="hint">Tap a record to edit it. Use the × button to delete.</p><input id="rsearch" placeholder="Search notes, category or account"><div class="filter-grid"><select id="rfil" aria-label="Filter by account"></select><select id="rtype" aria-label="Filter by transaction type"><option value="">All types</option><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></select><select id="rcatfil" aria-label="Filter by category"><option value="">All categories</option></select><input id="rfromdate" type="date" aria-label="From date"><input id="rtodate" type="date" aria-label="To date"><button id="rreset" class="alt" type="button">Clear filters</button></div><ul id="recs"></ul><button id="more" class="alt">Show more</button></div>
 <div class="tab" id="t-sch" hidden><h3>Schedule a payment</h3><p class="hint">Name, amount, from (empty = income, such as salary), to (empty = expense), category, frequency, next due date, total installments (0 = no end), installments already paid. Runs when you open the app on or after the due date. Tap a schedule to edit it.</p><div class="grid"><input id="sname" placeholder="Name, e.g. DPS installment"><input id="samt" type="number" step="0.01" placeholder="Amount"><select id="sfrom"></select><select id="sto"></select><select id="scat"></select><select id="sfreq"><option>monthly</option><option>weekly</option><option>quarterly</option><option>yearly</option></select><input id="sdate" type="date" title="Next due date"><input id="stotal" type="number" min="0" placeholder="Total installments (0 = no end)"><input id="sdone" type="number" min="0" placeholder="Installments already paid"><button id="addSch">Add schedule</button><button id="scancel" class="alt" hidden>Cancel edit</button></div>
 <h3>Schedules</h3><ul id="schs"></ul></div>
 <div class="tab" id="t-bud" hidden><h3>Set a monthly budget</h3><div class="row"><select id="bcat"></select><input id="blim" type="number" step="0.01" placeholder="Limit"><button id="addBud">Save</button></div><ul id="buds"></ul><h3>Savings goals</h3><div class="row"><input id="gname" placeholder="Goal, e.g. Emergency fund"><input id="gtarget" type="number" step="0.01" placeholder="Target"><button id="addGoal">Add</button></div><ul id="goals"></ul>
 <h3>Lend and borrow</h3><div class="grid"><input id="dwho" placeholder="Person name"><select id="ddir"><option value="lent">I lent (they owe me)</option><option value="borrowed">I borrowed (I owe)</option></select><input id="damt" type="number" step="0.01" placeholder="Amount"><input id="dnote" placeholder="Note (optional)"><button id="addDebt">Add</button></div><ul id="debts"></ul></div>
+
+<div class="tab zakat-tab" id="t-zakat" hidden>
+  <div class="zakat-intro">
+    <p class="eyebrow">HANAFI ZAKAT MANAGEMENT</p>
+    <h3>Your annual Zakat calculation</h3>
+    <p class="hint">Uses your positive account balances and eligible items entered below. Review every classification before relying on the estimate.</p>
+  </div>
+  <section class="zakat-panel">
+    <h3>Calculation settings</h3>
+    <div class="grid g2">
+      <label>Zakat method<select id="zMethod" disabled><option>Hanafi</option></select></label>
+      <label>Nisab standard<select id="zNisab"><option value="silver">Silver Nisab</option><option value="gold">Gold Nisab</option></select></label>
+      <label>Gold price per gram (<span class="zCurrency">BDT</span>)<input id="zGoldPrice" type="number" min="0" step="0.01" placeholder="Enter today's rate"></label>
+      <label>Silver price per gram (<span class="zCurrency">BDT</span>)<input id="zSilverPrice" type="number" min="0" step="0.01" placeholder="Enter today's rate"></label>
+      <label>Zakat due date<input id="zDueDate" type="date"></label>
+      <label>Additional deductible liabilities (<span class="zCurrency">BDT</span>)<input id="zLiabilities" type="number" min="0" step="0.01" placeholder="Optional, avoid duplicate debts"></label>
+    </div>
+    <p class="hint">Nisab is calculated from 87.48 g of gold or 612.36 g of silver using the prices you enter. For mixed zakatable wealth, Hanafi guidance commonly uses the silver standard; choose the method with a qualified scholar if unsure.</p>
+    <button id="zSaveSettings" class="alt" type="button">Save calculation settings</button>
+    <p id="zSettingsStatus" class="hint" role="status"></p>
+  </section>
+  <section class="zakat-panel">
+    <h3>Assets already in Money Tracker</h3>
+    <div class="zakat-metric-row"><span>Positive account balances</span><b id="zAccountTotal">—</b></div>
+    <div class="zakat-metric-row"><span>Money lent and still outstanding</span><b id="zLentTotal">—</b></div>
+    <div class="zakat-metric-row"><span>Money borrowed and still outstanding</span><b id="zBorrowedTotal">—</b></div>
+    <p class="hint">Account balances are included once. If an investment or deposit is already recorded as an account balance, do not enter the same value again below. Existing lent amounts are treated as receivables in this estimate, so do not add the same loan again below. Outstanding borrowed balances are deducted in this estimate; long-term debt deductions require individual Hanafi review.</p>
+  </section>
+  <section class="zakat-panel">
+    <h3>Add other zakatable assets</h3>
+    <div class="grid g2">
+      <label>Asset type<select id="zAssetType">
+        <option value="gold">Gold jewellery / bullion</option>
+        <option value="silver">Silver</option>
+        <option value="trade_property">Property bought for resale</option>
+        <option value="inventory">Business inventory / goods for sale</option>
+        <option value="investment">Investment — zakatable portion only</option>
+        <option value="receivable">Other recoverable receivable</option>
+      </select></label>
+      <label>Asset name<input id="zAssetName" maxlength="80" placeholder="e.g. Gold jewellery"></label>
+      <label class="z-value-field">Current value (<span class="zCurrency">BDT</span>)<input id="zAssetValue" type="number" min="0" step="0.01" placeholder="Market value"></label>
+      <label class="z-metal-field" hidden>Weight (grams)<input id="zAssetGrams" type="number" min="0" step="0.001" placeholder="Weight in grams"></label>
+      <label class="z-metal-field" hidden>Purity / karat<select id="zAssetPurity"><option value="24">24K / 99.9%</option><option value="22">22K</option><option value="21">21K</option><option value="18">18K</option></select></label>
+      <label class="z-receivable-field" hidden>Receivable status<select id="zReceivableStatus"><option value="recoverable">Expected to be recovered</option><option value="uncertain">Uncertain / disputed — review</option></select></label>
+    </div>
+    <p class="hint">Personal-use homes, personal-use land, vehicles and household belongings are not added as zakatable assets. Rental property itself is normally excluded; saved rental income is already reflected in your accounts. Only enter resale property when it was acquired with a firm resale/trading intention.</p>
+    <button id="zAddAsset" type="button">Add asset</button>
+    <ul id="zAssetList" class="zakat-asset-list"></ul>
+  </section>
+  <section class="zakat-panel zakat-result">
+    <p class="eyebrow">YOUR ESTIMATE</p>
+    <h3>Estimated Zakat payable</h3>
+    <strong id="zPayable" class="zakat-payable">—</strong>
+    <div class="zakat-metric-row"><span>Zakatable assets</span><b id="zAssetsTotal">—</b></div>
+    <div class="zakat-metric-row"><span>Deductible liabilities</span><b id="zDebtsTotal">—</b></div>
+    <div class="zakat-metric-row"><span>Net zakatable wealth</span><b id="zNetTotal">—</b></div>
+    <div class="zakat-metric-row"><span>Gold Nisab (87.48 g)</span><b id="zGoldNisab">—</b></div>
+    <div class="zakat-metric-row"><span>Silver Nisab (612.36 g)</span><b id="zSilverNisab">—</b></div>
+    <div class="zakat-metric-row"><span>Selected Nisab</span><b id="zNisabTotal">—</b></div>
+    <div class="zakat-metric-row"><span>Annual rate</span><b>2.5%</b></div>
+    <p id="zEligibility" class="zakat-status" role="status">Enter prices and a due date to complete the estimate.</p>
+    <button id="zSaveHistory" class="alt" type="button">Save this calculation</button>
+    <p class="hint">This is an estimate, not a fatwa. Debt deductions, investments, receivables and property intentions can require individual Hanafi rulings. Have the result reviewed by a qualified local mufti before paying.</p>
+  </section>
+  <section class="zakat-panel">
+    <h3>Previous calculations</h3>
+    <ul id="zHistoryList" class="zakat-asset-list"></ul>
+  </section>
+</div>
+
 <div class="tab" id="t-rep" hidden><h3>Financial reports</h3><div class="report-controls"><label for="rperiod">Report period</label><select id="rperiod"><option value="month">Monthly</option><option value="year">Yearly</option></select><input id="rmonth" type="month" aria-label="Report month"><input id="ryear" type="number" min="2000" max="2100" step="1" aria-label="Report year" hidden></div><div class="grid g2"><button id="rdl" class="alt">Download HTML report</button><button id="rpr" class="alt">Print / Save as PDF</button><button id="rcsv" class="alt">Report summary CSV</button><button id="csv" class="alt">All records CSV</button><button id="bak" class="alt">Backup data (JSON)</button><button id="rbtn" class="alt">Restore backup</button><button id="cloudBackup" class="alt">Create cloud backup</button><button id="cloudRestore" class="alt">Restore latest cloud backup</button><input id="restore" type="file" accept=".json" hidden></div><p class="hint">PDF export uses your browser’s Print dialog. Choose “Save as PDF”. Reports use your available transaction history.</p><p id="cloudStatus" class="hint" role="status" aria-live="polite">Cloud backup status will appear here.</p><div id="rep"></div></div>
 <div class="tab" id="t-set" hidden><h3>Categories</h3><p class="hint">Built-in categories are always available. Add your own here. Tap a custom category to delete it; existing records keep its name.</p><div class="row"><input id="cname" placeholder="New category name"><button id="addCat">Add</button></div><ul id="cmgr"></ul><a id="adminBtn" class="btn" href="admin.html" hidden>Open admin dashboard</a><h3>Contact admin</h3><p class="hint">Send a message to the app administrator. Replies appear here.</p><textarea id="msgText" rows="3" maxlength="1000" placeholder="Write your message"></textarea><button id="msgSend">Send message</button><ul id="myMsgs"></ul><h3>App lock</h3><p class="hint">A PIN stored only on this device. The app locks after 30 seconds in the background.</p><div class="grid g2"><button id="setpin" class="alt">Set or change PIN</button><button id="rmpin" class="alt">Remove PIN</button></div><h3>Account and privacy</h3><div class="grid g2"><button id="pwreset" class="alt">Send password reset email</button><a class="btn" href="privacy.html">Privacy policy</a></div><button id="delAll" class="alt danger">Delete my account and all data</button></div>
-<nav id="nav" aria-label="Main navigation"><button data-t="home">Home</button><button data-t="acc">Accounts</button><button data-t="rec">Records</button><button data-t="sch">Schedule</button><button data-t="bud">Plan</button><button data-t="rep">Reports</button></nav>
+<nav id="nav" aria-label="Main navigation"><button data-t="home">Home</button><button data-t="acc">Accounts</button><button data-t="rec">Records</button><button data-t="sch">Schedule</button><button data-t="bud">Plan</button><button data-t="zakat">Zakat</button><button data-t="rep">Reports</button></nav>
 </section></main><dialog id="summaryDialog" class="summary-dialog" aria-labelledby="summaryTitle">
   <div class="summary-dialog-head">
     <div><p class="eyebrow">MONEY OVERVIEW</p><h2 id="summaryTitle">Details</h2></div>

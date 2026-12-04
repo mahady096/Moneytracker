@@ -8,7 +8,7 @@ const fmt=n=>(n/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFr
 const localDate=(d=new Date())=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${day}`},monthKey=(d=new Date())=>localDate(d).slice(0,7);
 const KINDS=["Bank","Mobile banking","Stock market","Insurance","Cash","Other"],TYPES=["Savings","Current","DPS (recurring deposit)","Fixed deposit","Mobile wallet (MFS)","Investment","Insurance","Loan","Credit card","Cash"],DEBT=["Loan","Credit card"];
 const CATS=["Food","Transport","Bills","Rent","Shopping","Health","Education","Entertainment","Savings","Salary","Other"],EXTRA=["categories","debts","goals"],bad=e=>alert(e.message||e);
-let dueBusy=0,dueAt=0,cfg=null,slT=null,back=3,recSub=null,recCursor=null,recFirstCursor=null,recOlder=[],recHasMore=false,recLoading=false,recPaged=false,recFrom=null,lim=50,fr=[],ea=null,es=null,uid,cur="BDT",D={institutions:[],accounts:[],records:[],scheduled:[],budgets:[],categories:[],debts:[],goals:[]},L={},subs=[],due=0,autoBackupStarted=false;
+let dueBusy=0,dueAt=0,cfg=null,slT=null,back=3,recSub=null,recCursor=null,recFirstCursor=null,recOlder=[],recHasMore=false,recLoading=false,recPaged=false,recFrom=null,lim=50,fr=[],ea=null,es=null,uid,cur="BDT",D={institutions:[],accounts:[],records:[],scheduled:[],budgets:[],categories:[],debts:[],goals:[],zakatAssets:[],zakatSettings:[],zakatHistory:[]},L={},subs=[],due=0,autoBackupStarted=false;
 const show=id=>["auth","onboard","app"].forEach(s=>$("#"+s).hidden=s!==id);
 const uref=(...p)=>doc(db,"users",uid,...p),ucol=n=>collection(db,"users",uid,n),add=(n,d)=>addDoc(ucol(n),{...d,createdAt:serverTimestamp()}).catch(bad);
 const cred=()=>[auth,$("#email").value.trim(),$("#pass").value],err=e=>$("#err").textContent=e.message;
@@ -17,7 +17,7 @@ $("#google").onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(er
 onAuthStateChanged(auth,async u=>{subs.forEach(f=>f());subs=[];L={};due=0;autoBackupStarted=false;if(!u)return show("auth");uid=u.uid;try{let p=null;try{p=JSON.parse(localStorage.getItem("mw:p:"+uid))}catch(e){}if(!p){p=(await getDoc(uref())).data();if(p?.onboarded)localStorage.setItem("mw:p:"+uid,JSON.stringify({onboarded:true,currency:p.currency||"BDT"}))}if(!p?.onboarded)return show("onboard");cur=p.currency||"BDT";run();lock();}catch(e){show("auth");err(e)}});
 $("#start").onclick=async()=>{try{cur=$("#cur").value.trim().toUpperCase()||"BDT";await setDoc(uref(),{currency:cur,onboarded:true});run();tab("acc");}catch(e){bad(e)}};
 const sub=(n,q)=>subs.push(onSnapshot(q||ucol(n),s=>{D[n]=s.docs.map(d=>({id:d.id,...d.data()}));L[n]=1;draw();}));
-function run(){show("app");$("#date").value=$("#sdate").value=localDate();["institutions","accounts","scheduled","budgets","categories","debts","goals"].forEach(n=>sub(n));subRec();autoBackupStarted=false;setTimeout(()=>maybeAutoCloudBackup(),5000);loadSite();checkAccount();}
+function run(){show("app");$("#date").value=$("#sdate").value=localDate();["institutions","accounts","scheduled","budgets","categories","debts","goals","zakatAssets","zakatSettings","zakatHistory"].forEach(n=>sub(n));subRec();autoBackupStarted=false;setTimeout(()=>maybeAutoCloudBackup(),5000);loadSite();checkAccount();}
 function subRec(){recSub&&recSub();recOlder=[];recCursor=null;recFirstCursor=null;recHasMore=false;recPaged=false;const d=new Date();recFrom=new Date(d.getFullYear(),d.getMonth()-back+1,1);recSub=onSnapshot(query(ucol("records"),where("date",">=",Timestamp.fromDate(recFrom)),orderBy("date","desc"),limit(1000)),s=>{const first=s.docs.map(x=>({id:x.id,...x.data()})),firstCursor=s.docs.at(-1)||null;if(!recPaged||recFirstCursor?.id!==firstCursor?.id){recOlder=[];recPaged=false;recFirstCursor=firstCursor;recCursor=firstCursor;recHasMore=s.size===1000;}const ids=new Set(first.map(x=>x.id));D.records=[...first,...recOlder.filter(x=>!ids.has(x.id))];L.records=1;draw()});subs.push(recSub)}
 async function loadOlderRecords(){if(recLoading)return;recLoading=true;$("#more").disabled=true;$("#more").textContent="Loading older records…";try{if(recHasMore&&recCursor){recPaged=true;const s=await getDocs(query(ucol("records"),where("date",">=",Timestamp.fromDate(recFrom)),orderBy("date","desc"),startAfter(recCursor),limit(1000)));const page=s.docs.map(x=>({id:x.id,...x.data()})),ids=new Set(D.records.map(x=>x.id));recOlder.push(...page.filter(x=>!ids.has(x.id)));if(s.docs.length)recCursor=s.docs.at(-1);recHasMore=s.size===1000;D.records=[...D.records,...page.filter(x=>!ids.has(x.id))];}else if(back<240){back+=3;subRec();}}catch(e){bad(e)}finally{recLoading=false;$("#more").disabled=false;draw()}}
 const themeModes=["auto","light","dark"];
@@ -46,8 +46,16 @@ const nameOf=id=>{const a=D.accounts.find(x=>x.id===id);if(!a)return"?";const i=
 const day=r=>localDate(r.date.toDate());
 function draw(){
 if(!due&&L.accounts&&L.scheduled){due=1;dueAt=Date.now();runDue();}
-const ao=D.accounts.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");
-for(const id of["from","to","sfrom","sto"]){const e=$("#"+id),v=e.value;e.innerHTML=(id==="sto"?'<option value="">To: none (expense)</option>':id==="sfrom"?'<option value="">From: none (income)</option>':"")+ao;if(v)e.value=v;}
+const sortedAccounts=[...D.accounts].sort((a,b)=>nameOf(a.id).localeCompare(nameOf(b.id),undefined,{sensitivity:"base"}));
+const ao=sortedAccounts.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");
+for(const id of["from","to","sfrom","sto"]){
+ const e=$("#"+id),v=e.value;
+ const q=id==="from"?($("#fromSearch")?.value||"").trim().toLowerCase():id==="to"?($("#toSearch")?.value||"").trim().toLowerCase():"";
+ const list=(id==="from"||id==="to")&&q?sortedAccounts.filter(a=>nameOf(a.id).toLowerCase().includes(q)):sortedAccounts;
+ const options=list.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");
+ e.innerHTML=(id==="sto"?'<option value="">To: none (expense)</option>':id==="sfrom"?'<option value="">From: none (income)</option>':"")+options;
+ if(v&&list.some(a=>a.id===v))e.value=v;else if(v)e.value="";
+}
 const fv=$("#rfil").value,cv=$("#rcatfil").value;$("#rfil").innerHTML='<option value="">All accounts</option>'+ao;$("#rfil").value=fv;
 const catOptions=cats();$("#rcatfil").innerHTML='<option value="">All categories</option>'+catOptions.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");$("#rcatfil").value=cv;
 for(const[id,pre]of[["cat",[]],["scat",[]],["bcat",["Total"]]]){const e=$("#"+id),v=e.value;e.innerHTML=o([...pre,...cats()]);if(v)e.value=v}
@@ -70,7 +78,7 @@ $("#upc").innerHTML=D.scheduled.filter(s=>left(s)!==0).sort((a,b)=>a.next<b.next
 $("#goals").innerHTML=D.goals.map(g=>{const pct=Math.round(g.saved/g.target*100),remaining=Math.max(0,g.target-g.saved);return`<li class="progress-item"><span><strong>${esc(g.name)}</strong><small>${fmt(g.saved)} saved of ${fmt(g.target)} · ${pct}%</small>${bar(g.saved/g.target*100)}<small>${remaining?fmt(remaining)+" to go":"Goal completed 🎉"}</small><small>Tap the progress area to add savings</small></span><button class="alt" data-gd="${g.id}" aria-label="Delete goal">×</button></li>`}).join("")||"<li>No goals yet.</li>";
 let rc=0,ow=0;D.debts.forEach(d=>{const rm=d.amount-d.paid;d.dir==="lent"?rc+=rm:ow+=rm});
 $("#debts").innerHTML=`<li><span>You will receive<small>People who owe you</small></span><b class="income">${fmt(rc)}</b></li><li><span>You owe<small>Money you must pay back</small></span><b class="expense">${fmt(ow)}</b></li>`+D.debts.map(d=>`<li data-p="${d.id}"><span>${esc(d.person)}${bar(d.paid/d.amount*100)}<small>${d.dir==="lent"?"Lent":"Borrowed"}, ${fmt(d.paid)} of ${fmt(d.amount)} settled${d.note?", "+esc(d.note):""}. Tap to record a payment</small></span><button class="alt" data-dd="${d.id}" aria-label="Delete">×</button></li>`).join("");
-drawSmartInsights();drawRep();}
+drawSmartInsights();drawRep();drawZakat();}
 function drawSmartInsights(){
  const now=new Date(),m=monthKey(),prev=new Date(now.getFullYear(),now.getMonth()-1,1),pm=monthKey(prev);
  let income=0,expense=0,prevExpense=0;const categories={};
@@ -141,8 +149,18 @@ const ids=Object.keys(dx),sn=await Promise.all(ids.map(i=>t.get(uref("accounts",
 sn.forEach((s,k)=>{if(!s.exists())throw new Error("An account used by this record no longer exists.");const b=s.data().balance+dx[ids[k]];if(!Number.isSafeInteger(b))throw new Error("Balance out of range.");t.update(s.ref,{balance:b})});
 t.set(uref("records",id),{...nw,...(old.createdAt?{createdAt:old.createdAt}:{})})})}
 let er=null;
-function editRec(r){er=r.id;$("#type").value=r.type;$("#type").onchange();$("#amt").value=r.amount/100;$("#from").value=r.accountId;if(r.toAccountId)$("#to").value=r.toAccountId;if(r.category)$("#cat").value=r.category;$("#date").value=day(r);$("#note").value=r.note||"";$("#save").textContent="Update record";$("#rcancel").hidden=false;scrollTo(0,0)}
+function editRec(r){er=r.id;$("#fromSearch").value=$("#toSearch").value="";$("#type").value=r.type;$("#type").onchange();$("#amt").value=r.amount/100;$("#from").value=r.accountId;if(r.toAccountId)$("#to").value=r.toAccountId;if(r.category)$("#cat").value=r.category;$("#date").value=day(r);$("#note").value=r.note||"";$("#save").textContent="Update record";$("#rcancel").hidden=false;scrollTo(0,0)}
 const endRec=()=>{er=null;$("#amt").value=$("#note").value="";$("#date").value=localDate();$("#save").textContent="Save record";$("#rcancel").hidden=true};
+function filterAccountPicker(id){
+ const e=$("#"+id),q=$("#"+(id==="from"?"fromSearch":"toSearch")).value.trim().toLowerCase(),v=e.value;
+ const list=[...D.accounts].sort((a,b)=>nameOf(a.id).localeCompare(nameOf(b.id),undefined,{sensitivity:"base"}))
+  .filter(a=>!q||nameOf(a.id).toLowerCase().includes(q));
+ e.innerHTML=list.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");
+ if(v&&list.some(a=>a.id===v))e.value=v;else if(v)e.value="";
+}
+$("#fromSearch").addEventListener("input",()=>filterAccountPicker("from"));
+$("#toSearch").addEventListener("input",()=>filterAccountPicker("to"));
+
 $("#rcancel").onclick=endRec;const refreshRecordFilters=()=>{lim=50;draw()};
 ["rsearch","rfil","rtype","rcatfil","rfromdate","rtodate"].forEach(id=>$("#"+id).addEventListener(id==="rsearch"?"input":"change",refreshRecordFilters));
 $("#rreset").onclick=()=>{["rsearch","rfil","rtype","rcatfil","rfromdate","rtodate"].forEach(id=>$("#"+id).value="");refreshRecordFilters()};
@@ -259,7 +277,7 @@ if(typeof j.currency==="string"&&/^[A-Z]{3}$/.test(j.currency)){cur=j.currency;a
 alert("Restore complete. Reloading your wallet...");location.reload();
 }catch(er){bad(er)}finally{e.target.value=""}};$("#scancel").onclick=endSch;
 $("#adel").onclick=()=>{if(D.scheduled.some(s=>s.fromId===ea||s.toId===ea))return alert("This account is used in a schedule. Delete or change the schedule first.");if(D.records.some(r=>r.accountId===ea||r.toAccountId===ea))return alert("This account has transaction history. Keep it to preserve your financial records; you can rename it instead.");if(confirm("Delete this account?"))deleteDoc(uref("accounts",ea)).then(endAcc).catch(bad)};
-$("#type").onchange=()=>{const t=$("#type").value==="transfer";$("#to").hidden=!t;$("#cat").hidden=t;};$("#type").onchange();
+$("#type").onchange=()=>{const t=$("#type").value==="transfer";$("#toPicker").hidden=!t;$("#cat").hidden=t;};$("#type").onchange();
 $("#save").onclick=()=>{const type=$("#type").value,amount=cents($("#amt").value);
 if(amount<=0||!Number.isSafeInteger(amount))return alert("Enter a valid amount greater than zero (maximum supported amount is limited for safe calculations).");if(!$("#date").value)return alert("Choose a transaction date.");if(!D.accounts.length)return alert("Add an account first.");
 if(type==="transfer"&&$("#from").value===$("#to").value)return alert("Choose two different accounts.");
@@ -307,8 +325,8 @@ if(sl.length>1)slT=setInterval(()=>{if(document.hidden)return;const w=box.client
 async function checkAccount(){const isSuperAdmin=auth.currentUser?.emailVerified===true&&(auth.currentUser?.email||"").toLowerCase()==="admin.moneytracker@gmail.com";$("#adminBtn").hidden=true;try{const pr=doc(db,"profiles",uid),[s,ban]=await Promise.all([getDoc(pr),getDoc(doc(db,"blockedUsers",uid))]),d=s.exists()?s.data():null;
 if((d&&d.blocked)||ban.exists()){alert("Your account has been suspended. Please contact the administrator.");localStorage.removeItem("mw:chk:"+uid);localStorage.removeItem("mw:adm:"+uid);signOut(auth);return}
 const em=auth.currentUser.email||"";
-if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.5.4"});}
-else if(Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.5.4"})}catch(e){}
+if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.6.0"});}
+else if(Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.6.0"})}catch(e){}
 if(isSuperAdmin){try{const ad=(await getDoc(doc(db,"admins",uid))).exists();$("#adminBtn").hidden=!ad;localStorage.setItem("mw:adm:"+uid,ad?"1":"0")}catch(e){$("#adminBtn").hidden=true}}else{$("#adminBtn").hidden=true;localStorage.removeItem("mw:adm:"+uid)}}
 let msgAt=0;async function loadMsgs(force){if(!force&&Date.now()-msgAt<60000)return;msgAt=Date.now();try{const s=await getDocs(query(collection(db,"messages"),where("uid","==",uid),limit(50))),l=s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||0));$("#myMsgs").innerHTML=l.map(m=>`<li><span>${esc(m.text)}<small>${m.createdAt?m.createdAt.toDate().toLocaleString():"sending"}${m.reply?", Admin reply: "+esc(m.reply):", awaiting reply"}</small></span></li>`).join("")||"<li>No messages yet.</li>"}catch(e){$("#myMsgs").innerHTML="<li>Messages are unavailable right now.</li>"}}
 $("#msgSend").onclick=async()=>{const t=$("#msgText").value.trim(),k="mwmsg:"+uid;if(!t)return alert("Write a message first.");if(Date.now()-(+localStorage.getItem(k)||0)<30000)return alert("Please wait a moment before sending another message.");try{await addDoc(collection(db,"messages"),{uid,email:auth.currentUser.email||"",text:t.slice(0,1000),status:"new",createdAt:serverTimestamp()});localStorage.setItem(k,Date.now());$("#msgText").value="";alert("Message sent to the admin.");loadMsgs(true)}catch(e){bad(e)}};
@@ -369,3 +387,115 @@ document.addEventListener("click", event => {
   const dialog = $("#summaryDialog");
   if (dialog && event.target === dialog) dialog.close();
 });
+
+
+// Zakat Management v2.6.0 — user-owned inputs are stored separately from existing finance records.
+const ZAKAT_GOLD_NISAB_GRAMS=87.48,ZAKAT_SILVER_NISAB_GRAMS=612.36;
+const zMoney=n=>fmt(Math.round(Number(n)||0))+" "+cur;
+const zNum=id=>Math.max(0,Number($("#"+id)?.value)||0);
+const zSettings=()=>D.zakatSettings.find(x=>x.id==="default")||{};
+function zMetalValue(a,s){
+ const price=s[a.type==="gold"?"goldPriceCents":"silverPriceCents"]||0;
+ const purity=a.type==="gold"?(Number(a.purity)||24)/24:(Number(a.purity)||99.9)/100;
+ return Math.round((Number(a.grams)||0)*price*purity);
+}
+function zCalc(){
+ const s=zSettings();
+ const accountTotal=D.accounts.reduce((v,a)=>v+Math.max(0,Number(a.balance)||0),0);
+ const lent=D.debts.filter(d=>d.dir==="lent").reduce((v,d)=>v+Math.max(0,(Number(d.amount)||0)-(Number(d.paid)||0)),0);
+ const borrowed=D.debts.filter(d=>d.dir==="borrowed").reduce((v,d)=>v+Math.max(0,(Number(d.amount)||0)-(Number(d.paid)||0)),0);
+ let extra=0;
+ D.zakatAssets.forEach(a=>{
+   if(a.type==="gold"||a.type==="silver")extra+=zMetalValue(a,s);
+   else if(a.type==="receivable"&&a.status==="uncertain"){} 
+   else extra+=Math.max(0,Number(a.valueCents)||0);
+ });
+ const assets=accountTotal+lent+extra;
+ const liabilities=borrowed+Math.max(0,Number(s.manualLiabilitiesCents)||0);
+ const net=Math.max(0,assets-liabilities);
+ const goldNisab=Math.round(ZAKAT_GOLD_NISAB_GRAMS*(Number(s.goldPriceCents)||0));
+ const silverNisab=Math.round(ZAKAT_SILVER_NISAB_GRAMS*(Number(s.silverPriceCents)||0));
+ const selected=s.nisab==="gold"?goldNisab:silverNisab;
+ const eligible=selected>0&&net>=selected;
+ const dueDate=s.dueDate||"";
+ const due=!!dueDate&&dueDate<=localDate();
+ const payable=eligible&&due?Math.round(net*0.025):0;
+ return {accountTotal,lent,borrowed,extra,assets,liabilities,net,goldNisab,silverNisab,selected,eligible,dueDate,due,payable};
+}
+function drawZakat(){
+ const s=zSettings(),c=zCalc();
+ if(!$("#zNisab"))return;
+ if(document.activeElement!==$("#zNisab"))$("#zNisab").value=s.nisab||"silver";
+ if(document.activeElement!==$("#zGoldPrice"))$("#zGoldPrice").value=s.goldPriceCents?String(s.goldPriceCents/100):"";
+ if(document.activeElement!==$("#zSilverPrice"))$("#zSilverPrice").value=s.silverPriceCents?String(s.silverPriceCents/100):"";
+ if(document.activeElement!==$("#zDueDate"))$("#zDueDate").value=s.dueDate||"";
+ if(document.activeElement!==$("#zLiabilities"))$("#zLiabilities").value=s.manualLiabilitiesCents?String(s.manualLiabilitiesCents/100):"";
+ document.querySelectorAll(".zCurrency").forEach(e=>e.textContent=cur);
+ $("#zAccountTotal").textContent=zMoney(c.accountTotal);
+ $("#zLentTotal").textContent=zMoney(c.lent);
+ $("#zBorrowedTotal").textContent=zMoney(c.borrowed);
+ $("#zAssetsTotal").textContent=zMoney(c.assets);
+ $("#zDebtsTotal").textContent=zMoney(c.liabilities);
+ $("#zNetTotal").textContent=zMoney(c.net);
+ $("#zGoldNisab").textContent=c.goldNisab?zMoney(c.goldNisab):"Enter gold price";
+ $("#zSilverNisab").textContent=c.silverNisab?zMoney(c.silverNisab):"Enter silver price";
+ $("#zNisabTotal").textContent=c.selected?zMoney(c.selected):"Enter metal prices";
+ $("#zPayable").textContent=c.payable?zMoney(c.payable):c.eligible?"Due date not reached":zMoney(0);
+ $("#zEligibility").textContent=!s.goldPriceCents||!s.silverPriceCents
+   ?"Enter current gold and silver prices per gram."
+   :!s.dueDate?"Set your Zakat due date to check the Hawl."
+   :!c.eligible?"Net wealth is below the selected Nisab."
+   :!c.due?"Nisab reached. Zakat due date is "+s.dueDate+"."
+   :"Nisab and due-date conditions are met. Estimated Zakat is 2.5% of net zakatable wealth.";
+ $("#zEligibility").classList.toggle("success",c.eligible&&c.due);
+ $("#zAssetList").innerHTML=D.zakatAssets.slice().sort((a,b)=>(a.name||"").localeCompare(b.name||"")).map(a=>{
+   const value=(a.type==="gold"||a.type==="silver")?zMetalValue(a,s):Math.max(0,Number(a.valueCents)||0);
+   const typeLabel={gold:"Gold",silver:"Silver",trade_property:"Property for resale",inventory:"Business inventory",investment:"Investment",receivable:"Receivable"}[a.type]||"Asset";
+   const pending=a.type==="receivable"&&a.status==="uncertain";
+   return `<li><span><b>${esc(a.name||typeLabel)}</b><small>${typeLabel}${a.grams?" · "+a.grams+" g":""}${pending?" · excluded pending review":""}</small></span><b>${pending?"Review":zMoney(value)}</b><button class="alt" data-zdel="${a.id}" aria-label="Delete asset">×</button></li>`;
+ }).join("")||"<li>No additional assets entered.</li>";
+ $("#zHistoryList").innerHTML=D.zakatHistory.slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,12).map(h=>`<li><span><b>${esc(h.dueDate||"Date not set")}</b><small>${esc(h.nisab||"silver")} Nisab · Net ${zMoney(h.net||0)}</small></span><b>${zMoney(h.payable||0)}</b></li>`).join("")||"<li>No saved calculations yet.</li>";
+}
+function zRefreshAssetFields(){
+ const type=$("#zAssetType").value,metal=type==="gold"||type==="silver";
+ document.querySelectorAll(".z-metal-field").forEach(e=>e.hidden=!metal);
+ document.querySelectorAll(".z-value-field").forEach(e=>e.hidden=metal);
+ document.querySelectorAll(".z-receivable-field").forEach(e=>e.hidden=type!=="receivable");
+ $("#zAssetPurity").innerHTML=type==="gold"?'<option value="24">24K</option><option value="22">22K</option><option value="21">21K</option><option value="18">18K</option>':'<option value="99.9">99.9%</option><option value="92.5">92.5%</option><option value="80">80%</option>';
+}
+$("#zAssetType").addEventListener("change",zRefreshAssetFields);
+$("#zSaveSettings").onclick=async()=>{
+ const gold=zNum("zGoldPrice"),silver=zNum("zSilverPrice");
+ if(!gold||!silver)return alert("Enter both current gold and silver prices per gram.");
+ const data={nisab:$("#zNisab").value==="gold"?"gold":"silver",goldPriceCents:cents(gold),silverPriceCents:cents(silver),dueDate:$("#zDueDate").value||"",manualLiabilitiesCents:cents(zNum("zLiabilities")),updatedAt:serverTimestamp()};
+ try{await setDoc(doc(db,"users",uid,"zakatSettings","default"),data,{merge:true});$("#zSettingsStatus").textContent="Zakat settings saved.";drawZakat();}
+ catch(e){bad(e);}
+};
+$("#zAddAsset").onclick=async()=>{
+ const type=$("#zAssetType").value,name=$("#zAssetName").value.trim()||({gold:"Gold",silver:"Silver",trade_property:"Property for resale",inventory:"Business inventory",investment:"Investment",receivable:"Receivable"}[type]);
+ const item={type,name,createdAt:serverTimestamp()};
+ if(type==="gold"||type==="silver"){
+   const grams=zNum("zAssetGrams"),purity=Number($("#zAssetPurity").value)||24;
+   if(!grams)return alert("Enter the weight in grams.");
+   Object.assign(item,{grams,purity});
+ }else{
+   const value=cents(zNum("zAssetValue"));
+   if(!value)return alert("Enter the current value.");
+   item.valueCents=value;
+   if(type==="receivable")item.status=$("#zReceivableStatus").value;
+ }
+ try{await addDoc(ucol("zakatAssets"),item);$("#zAssetName").value=$("#zAssetValue").value=$("#zAssetGrams").value="";drawZakat();}
+ catch(e){bad(e);}
+};
+$("#zSaveHistory").onclick=async()=>{
+ const c=zCalc(),s=zSettings();
+ if(!s.goldPriceCents||!s.silverPriceCents||!s.dueDate)return alert("Save both metal prices and your Zakat due date first.");
+ const snap={method:"hanafi",nisab:s.nisab||"silver",goldPriceCents:s.goldPriceCents,silverPriceCents:s.silverPriceCents,dueDate:s.dueDate,assets:c.assets,liabilities:c.liabilities,net:c.net,nisabAmount:c.selected,payable:c.payable,createdAt:serverTimestamp()};
+ try{await addDoc(ucol("zakatHistory"),snap);alert("Zakat calculation saved.");}
+ catch(e){bad(e);}
+};
+document.addEventListener("click",async e=>{
+ const del=e.target.closest("[data-zdel]");
+ if(del&&confirm("Delete this Zakat asset entry?")){try{await deleteDoc(doc(db,"users",uid,"zakatAssets",del.dataset.zdel));}catch(err){bad(err);}}
+});
+zRefreshAssetFields();
