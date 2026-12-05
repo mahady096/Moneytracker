@@ -1,3 +1,9 @@
+## Version 2.8.2 — Loan Payable & Unified Lend/Borrow
+- Added Loan Payable account type with lender, contact, borrowed date, due date and purpose details.
+- Loan Receivable and Loan Payable accounts now appear automatically in Lend & Borrow.
+- Outstanding totals are calculated from linked account balances; transfers update them without creating duplicate loan records.
+- Added Loan Payable section to reports. Existing manual lend/borrow entries are preserved. No Firestore Rules or data migration changes.
+
 ## 2.7.0
 - Expanded institution and account types for salary, deposits, brokerage, shares, funds, sukuk/bonds, gold, pension/provident fund, property and common liability accounts.
 - Expanded built-in expense categories for more detailed expense tracking.
