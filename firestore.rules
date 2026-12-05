@@ -83,7 +83,7 @@ service cloud.firestore {
       }
       match /zakatHistory/{id} {
         allow read, delete: if activeUser(uid);
-        allow create: if activeUser(uid)
+        allow create, update: if activeUser(uid)
           && request.resource.data.method == 'hanafi'
           && request.resource.data.payable is int
           && request.resource.data.net is int;
