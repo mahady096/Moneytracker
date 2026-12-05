@@ -99,3 +99,9 @@ Note: This development build does not yet include a connected generative AI serv
 - Added the missing Zakat navigation icon and fixed Zakat form labels that broke across lines.
 - Privacy policy now mentions Zakat data and account/loan details.
 - Service-worker cache namespace is now mw-v25.
+
+
+## Version 2.8.4 (account form layout)
+- Redesigned the Add/Edit account form: visible field labels instead of long placeholders, full-width balance field with a short hint, single column on phones and two columns on wider screens.
+- Type-specific details (for example Loan Receivable) now sit in a tidy "Optional details" panel; explanatory notes appear as readable info callouts instead of stretching neighbouring fields.
+- Cancel and Delete buttons are full width; Delete is marked in red. No data or rules changes.
