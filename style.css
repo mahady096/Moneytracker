@@ -383,3 +383,38 @@ button.alt,.quick-action:not(.positive){color:var(--fg)}
 #cashflow .ch rect[data-flow]{cursor:pointer;stroke:transparent;stroke-width:2;touch-action:manipulation}
 #cashflow .ch rect[data-flow]:focus{outline:none;stroke:currentColor}
 #cashflow .ch rect[data-flow]:active{opacity:.72}
+
+
+/* ===== 2.8.3 theme-token aliases: Zakat and chart styles use these names; map them to the real tokens so dark mode works ===== */
+:root{--panel:var(--card);--line:var(--bd);--muted:var(--mut);--accent:var(--ac);--soft:var(--ac-soft);--surface-2:var(--ac-soft)}
+.zakat-status.success{background:color-mix(in srgb,var(--good) 16%,var(--card));color:var(--good)}
+
+#nav [data-t="zakat"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z'/%3E%3C/svg%3E")}
+.zakat-panel label{display:block}
+.zakat-panel label input,.zakat-panel label select{display:block;margin-top:6px}
+
+
+/* ===== 2.8.4 Account form layout: labelled fields, full-width balance, tidy detail panels ===== */
+#accForm{background:var(--card);border:1px solid var(--bd);border-radius:24px;padding:20px 18px 18px;margin:14px 0;box-shadow:var(--shadow)}
+#accForm>h3{margin:0 0 4px}
+.form-sub{margin:0 0 16px;color:var(--mut);font-size:.88rem;line-height:1.45}
+.acc-grid{grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.acc-grid>*{min-width:0}
+.fld{display:block;margin:0}
+.fld>span{display:block;margin:0 0 6px;font-size:.78rem;font-weight:700;letter-spacing:.02em;color:var(--mut)}
+.fld>span em{font-style:normal;font-weight:500;opacity:.85;margin-left:4px}
+.fld input,.fld select{display:block;width:100%;margin:0}
+.fld-hint{display:block;margin-top:6px;color:var(--mut);font-size:.78rem;line-height:1.4}
+.acc-grid .fld.wide,.acc-grid #accountTypeFields,.acc-grid #liabilityFields,.acc-grid #addAcc,.acc-grid #acancel,.acc-grid #adel{grid-column:1/-1}
+#accountTypeFields,#liabilityFields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;border:1px solid var(--bd);border-radius:18px;background:color-mix(in srgb,var(--ac-soft) 55%,var(--card))}
+#accountTypeFields[hidden],#liabilityFields[hidden]{display:none}
+#accountTypeFields::before{content:"Optional details";display:block;font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+#accountTypeFields label,#liabilityFields label{display:block;margin:0;font-size:.78rem;font-weight:700;letter-spacing:.02em;color:var(--mut)}
+#accountTypeFields label input,#accountTypeFields label select,#liabilityFields label input,#liabilityFields label select{display:block;width:100%;margin:6px 0 0;font-weight:500;letter-spacing:0}
+#accountTypeFields .hint,#liabilityFields .hint{margin:0;padding:11px 13px 11px 40px;position:relative;border-radius:14px;background:var(--card);border:1px solid var(--bd);color:var(--fg);font-size:.82rem;line-height:1.5}
+#accountTypeFields .hint::before,#liabilityFields .hint::before{content:"i";position:absolute;left:12px;top:11px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font-size:.74rem;font-weight:800;font-style:italic;font-family:Georgia,serif;background:var(--ac);color:var(--on-ac)}
+#acancel,#adel{margin:0}
+#adel{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--bd))}
+#adel:hover{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+#addAcc{margin:2px 0 0;min-height:50px;font-size:1rem}
+@media(min-width:560px){.acc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#accountTypeFields,#liabilityFields{grid-template-columns:repeat(2,minmax(0,1fr))}#accountTypeFields::before,#accountTypeFields .hint,#liabilityFields .hint{grid-column:1/-1}}

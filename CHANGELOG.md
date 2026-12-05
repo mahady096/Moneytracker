@@ -90,3 +90,18 @@ Note: This development build does not yet include a connected generative AI serv
 - All six navigation tabs now fit side by side on phone width.
 - Verified with an automated contrast check (light, dark, auto, forced light on dark OS, forced dark on light OS) across sign-in, every app tab and the admin page: no failures.
 - Service-worker cache namespace is now mw-v17. No data, rules or app-logic changes.
+
+
+## Version 2.8.3 (dark-mode and data-coverage fixes)
+- Fixed the Zakat tab and the cash-flow chart detail being unreadable in dark mode: their styles used colour variables that did not exist in the theme, so they fell back to light colours.
+- Zakat assets, settings and saved calculations are now included in JSON backup, cloud backup, restore and "Delete my account and all data".
+- Firestore rules: saved Zakat history can be restored (update allowed with the same validation as create). Publish firestore.rules.
+- Added the missing Zakat navigation icon and fixed Zakat form labels that broke across lines.
+- Privacy policy now mentions Zakat data and account/loan details.
+- Service-worker cache namespace is now mw-v25.
+
+
+## Version 2.8.4 (account form layout)
+- Redesigned the Add/Edit account form: visible field labels instead of long placeholders, full-width balance field with a short hint, single column on phones and two columns on wider screens.
+- Type-specific details (for example Loan Receivable) now sit in a tidy "Optional details" panel; explanatory notes appear as readable info callouts instead of stretching neighbouring fields.
+- Cancel and Delete buttons are full width; Delete is marked in red. No data or rules changes.
