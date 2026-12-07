@@ -71,14 +71,20 @@ if(!due&&L.accounts&&L.scheduled){due=1;dueAt=Date.now();runDue();}
 const sortedAccounts=[...D.accounts].sort((a,b)=>nameOf(a.id).localeCompare(nameOf(b.id),undefined,{sensitivity:"base"}));
 const ao=sortedAccounts.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");
 for(const id of["from","to","sfrom","sto"]){
- const e=$("#"+id),v=e.value;
- const q=id==="from"?($("#fromSearch")?.value||"").trim().toLowerCase():id==="to"?($("#toSearch")?.value||"").trim().toLowerCase():"";
- const list=(id==="from"||id==="to")&&q?sortedAccounts.filter(a=>nameOf(a.id).toLowerCase().includes(q)):sortedAccounts;
+ const e=$("#"+id),v=e.value,searchId={from:"fromSearch",to:"toSearch",sfrom:"sfromSearch",sto:"stoSearch"}[id];
+ const q=($("#"+searchId)?.value||"").trim().toLowerCase();
+ const list=q?sortedAccounts.filter(a=>nameOf(a.id).toLowerCase().includes(q)):sortedAccounts;
  const options=list.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");
  e.innerHTML=(id==="sto"?'<option value="">To: none (expense)</option>':id==="sfrom"?'<option value="">From: none (income)</option>':"")+options;
  if(v&&list.some(a=>a.id===v))e.value=v;else if(v)e.value="";
 }
-const fv=$("#rfil").value,cv=$("#rcatfil").value;$("#rfil").innerHTML='<option value="">All accounts</option>'+ao;$("#rfil").value=fv;
+const stmtAcc=$("#stmtAccount"),stmtAccValue=stmtAcc.value,stmtQ=($("#stmtAccountSearch")?.value||"").trim().toLowerCase(),stmtList=sortedAccounts.filter(a=>!stmtQ||nameOf(a.id).toLowerCase().includes(stmtQ));
+stmtAcc.innerHTML='<option value="">All accounts</option>'+stmtList.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");
+if(stmtAccValue&&stmtList.some(a=>a.id===stmtAccValue))stmtAcc.value=stmtAccValue;
+const stmtCat=$("#stmtCategory"),stmtCatValue=stmtCat.value;
+stmtCat.innerHTML='<option value="">All categories</option>'+cats().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+if(stmtCatValue)stmtCat.value=stmtCatValue;
+const fv=$("#rfil").value,cv=$("#rcatfil").value,rq=($("#rfilSearch")?.value||"").trim().toLowerCase(),rlist=sortedAccounts.filter(a=>!rq||nameOf(a.id).toLowerCase().includes(rq));$("#rfil").innerHTML='<option value="">All accounts</option>'+rlist.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");$("#rfil").value=fv;
 const catOptions=cats();$("#rcatfil").innerHTML='<option value="">All categories</option>'+catOptions.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");$("#rcatfil").value=cv;
 for(const[id,pre]of[["cat",[]],["scat",[]],["bcat",["Total"]]]){const e=$("#"+id),v=e.value;e.innerHTML=o([...pre,...cats()]);if(v)e.value=v}
 $("#cmgr").innerHTML=D.categories.map(c=>`<li data-c="${c.id}"><span>${esc(c.name)}</span><button class="alt" data-c="${c.id}" aria-label="Delete category">×</button></li>`).join("")||"<li>No custom categories yet.</li>";
@@ -184,14 +190,15 @@ let er=null;
 function editRec(r){er=r.id;$("#fromSearch").value=$("#toSearch").value="";$("#type").value=r.type;$("#type").onchange();$("#amt").value=r.amount/100;$("#from").value=r.accountId;if(r.toAccountId)$("#to").value=r.toAccountId;if(r.category)$("#cat").value=r.category;$("#date").value=day(r);$("#note").value=r.note||"";$("#save").textContent="Update record";$("#rcancel").hidden=false;scrollTo(0,0)}
 const endRec=()=>{er=null;$("#amt").value=$("#note").value="";$("#date").value=localDate();$("#save").textContent="Save record";$("#rcancel").hidden=true};
 function filterAccountPicker(id){
- const e=$("#"+id),q=$("#"+(id==="from"?"fromSearch":"toSearch")).value.trim().toLowerCase(),v=e.value;
+ const searchId={from:"fromSearch",to:"toSearch",sfrom:"sfromSearch",sto:"stoSearch",rfil:"rfilSearch",stmtAccount:"stmtAccountSearch"}[id];
+ const e=$("#"+id),q=($("#"+searchId)?.value||"").trim().toLowerCase(),v=e.value;
  const list=[...D.accounts].sort((a,b)=>nameOf(a.id).localeCompare(nameOf(b.id),undefined,{sensitivity:"base"}))
   .filter(a=>!q||nameOf(a.id).toLowerCase().includes(q));
- e.innerHTML=list.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");
+ const prefix=id==="rfil"?'<option value="">All accounts</option>':id==="sfrom"?'<option value="">From: none (income)</option>':id==="sto"?'<option value="">To: none (expense)</option>':id==="stmtAccount"?'<option value="">All accounts</option>':"";
+ e.innerHTML=prefix+list.map(a=>`<option value="${a.id}">${esc(nameOf(a.id))}</option>`).join("");
  if(v&&list.some(a=>a.id===v))e.value=v;else if(v)e.value="";
 }
-$("#fromSearch").addEventListener("input",()=>filterAccountPicker("from"));
-$("#toSearch").addEventListener("input",()=>filterAccountPicker("to"));
+for(const id of["from","to","sfrom","sto","rfil","stmtAccount"])$("#"+({from:"fromSearch",to:"toSearch",sfrom:"sfromSearch",sto:"stoSearch",rfil:"rfilSearch",stmtAccount:"stmtAccountSearch"}[id])).addEventListener("input",()=>{filterAccountPicker(id);if(id==="rfil")refreshRecordFilters();if(id==="stmtAccount")$("#stmtStatus").textContent="Account list filtered."});
 
 $("#rcancel").onclick=endRec;const refreshRecordFilters=()=>{lim=50;draw()};
 ["rsearch","rfil","rtype","rcatfil","rfromdate","rtodate"].forEach(id=>$("#"+id).addEventListener(id==="rsearch"?"input":"change",refreshRecordFilters));
@@ -241,6 +248,60 @@ const refreshReport=()=>drawRep();
 $("#rperiod").onchange=()=>{const y=new Date().getFullYear();$("#rmonth").hidden=$("#rperiod").value==="year";$("#ryear").hidden=$("#rperiod").value!=="year";if($("#rperiod").value==="year")$("#ryear").value=y;refreshReport()};
 $("#rmonth").onchange=refreshReport;$("#ryear").onchange=refreshReport;
 $("#rcsv").onclick=()=>{const range=reportRange(),rows=[["period","type","category","account","to_account","amount","note"],...D.records.filter(r=>day(r)>=range.start&&day(r)<=range.end).map(r=>[day(r),r.type,r.category||"",nameOf(r.accountId),r.toAccountId?nameOf(r.toAccountId):"",r.amount/100,r.note||""])],q=c=>'"'+String(c).replace(/"/g,'""')+'"';dl(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv;charset=utf-8"}),`money-report-${range.key}.csv`)};
+
+const stmtDateDefaults=()=>{const today=localDate(),m=today.slice(0,7);$("#stmtFrom").value=m+"-01";$("#stmtTo").value=today;};
+stmtDateDefaults();
+function buildStatement(){
+ const from=$("#stmtFrom").value,to=$("#stmtTo").value,accountId=$("#stmtAccount").value,type=$("#stmtType").value,category=$("#stmtCategory").value,txnType=$("#stmtTxnType").value,q=$("#stmtSearch").value.trim().toLowerCase();
+ if(!from||!to||from>to)throw new Error("Choose a valid From date and To date.");
+ if(type==="account"&&!accountId)throw new Error("Choose a specific account for an Account Statement.");
+ const matchesAccount=r=>!accountId||r.accountId===accountId||r.toAccountId===accountId;
+ let records=D.records.filter(r=>day(r)>=from&&day(r)<=to&&matchesAccount(r)&&(!category||r.category===category)&&(!txnType||r.type===txnType)&&(!q||String(r.note||"").toLowerCase().includes(q)));
+ if(type==="income")records=records.filter(r=>r.type==="income");
+ if(type==="expense")records=records.filter(r=>r.type==="expense");
+ if(type==="transfer")records=records.filter(r=>r.type==="transfer");
+ if(type==="summary")records=records.filter(r=>r.type==="income"||r.type==="expense");
+ records.sort((a,b)=>day(a).localeCompare(day(b))||((a.createdAt?.seconds||0)-(b.createdAt?.seconds||0)));
+ const movement=(r,id)=>r.type==="transfer"?(r.accountId===id?-r.amount:r.toAccountId===id?r.amount:0):r.accountId!==id?0:r.type==="income"?r.amount:-r.amount;
+ let opening=null,closing=null,running=null;
+ if(accountId){
+  const acc=D.accounts.find(a=>a.id===accountId);if(!acc)throw new Error("Selected account was not found.");
+  const after=D.records.filter(r=>day(r)>to).reduce((s,r)=>s+movement(r,accountId),0);
+  const allPeriod=D.records.filter(r=>day(r)>=from&&day(r)<=to).sort((a,b)=>day(a).localeCompare(day(b))||((a.createdAt?.seconds||0)-(b.createdAt?.seconds||0)));
+  const periodMovement=allPeriod.reduce((s,r)=>s+movement(r,accountId),0);
+  closing=acc.balance-after;opening=closing-periodMovement;running=opening;
+ }
+ const runningBalances={};
+ if(accountId){let b=opening;D.records.filter(r=>day(r)>=from&&day(r)<=to).sort((a,c)=>day(a).localeCompare(day(c))||((a.createdAt?.seconds||0)-(c.createdAt?.seconds||0))).forEach(r=>{b+=movement(r,accountId);runningBalances[r.id]=b;});}
+ const rows=records.map(r=>{
+  const change=accountId?movement(r,accountId):0;
+  const inAmount=accountId?(change>0?change:0):(r.type==="income"||r.type==="transfer"?r.amount:0);
+  const outAmount=accountId?(change<0?-change:0):(r.type==="expense"||r.type==="transfer"?r.amount:0);
+  return {date:day(r),id:r.id,type:r.type,category:r.category||"",account:nameOf(r.accountId),toAccount:r.toAccountId?nameOf(r.toAccountId):"",description:r.note||"",moneyIn:inAmount,moneyOut:outAmount,balance:accountId?runningBalances[r.id]:null};
+ });
+ const title=({account:"Account Statement",income:"Income Statement",expense:"Expense Statement",summary:"Income & Expense Summary",transfer:"Transfer Statement",all:"All Transactions"})[type];
+ return {from,to,accountId,accountName:accountId?nameOf(accountId):"All accounts",title,rows,opening,closing,totalIn:rows.reduce((s,r)=>s+r.moneyIn,0),totalOut:rows.reduce((s,r)=>s+r.moneyOut,0),currency:cur};
+}
+function statementHtml(s){
+ const body=s.rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.type)}</td><td>${esc(r.category)}</td><td>${esc(r.account)}</td><td>${esc(r.toAccount)}</td><td>${esc(r.description)}</td><td class="num">${r.moneyIn?fmt(r.moneyIn):"—"}</td><td class="num">${r.moneyOut?fmt(r.moneyOut):"—"}</td><td class="num">${r.balance===null?"—":fmt(r.balance)}</td></tr>`).join("");
+ return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${s.title}</title><style>body{font:13px system-ui;max-width:1100px;margin:24px auto;padding:0 16px;color:#172337}h1{margin-bottom:4px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #dce2e8;padding:7px;text-align:left}.num{text-align:right;white-space:nowrap}.summary{display:flex;gap:24px;flex-wrap:wrap;margin:18px 0}@media print{body{margin:0;max-width:none}}</style><h1>Money Tracker · ${s.title}</h1><p>${s.from} to ${s.to} · ${esc(s.accountName)} · ${esc(s.currency)}</p>${s.opening===null?"":`<p>Opening balance: ${fmt(s.opening)} ${s.currency} · Closing balance: ${fmt(s.closing)} ${s.currency}</p>`}<div class="summary"><b>Money in: ${fmt(s.totalIn)} ${s.currency}</b><b>Money out: ${fmt(s.totalOut)} ${s.currency}</b><b>Transactions: ${s.rows.length}</b></div><table><thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Account</th><th>To account</th><th>Description / note</th><th>Money in</th><th>Money out</th><th>Running balance</th></tr></thead><tbody>${body||'<tr><td colspan="9">No transactions found for these filters.</td></tr>'}</tbody></table></html>`;
+}
+function statementCsv(s){
+ const data=[["Statement",s.title],["From",s.from],["To",s.to],["Account",s.accountName],["Opening balance",s.opening===null?"":s.opening/100],["Closing balance",s.closing===null?"":s.closing/100],[],["Date","Transaction ID","Type","Category","Account","To account","Description / note","Money in","Money out","Running balance"],...s.rows.map(r=>[r.date,r.id,r.type,r.category,r.account,r.toAccount,r.description,r.moneyIn/100,r.moneyOut/100,r.balance===null?"":r.balance/100])];
+ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';return data.map(row=>row.map(q).join(",")).join("\n");
+}
+function runStatementExport(kind){
+ try{const s=buildStatement(),docHtml=statementHtml(s);$("#stmtStatus").textContent=`${s.rows.length} transactions · ${s.title} · ${s.from} to ${s.to}`+(recHasMore?" · Some older records are not loaded. Load older records in Records before treating this as a complete historical statement.":"");
+  const filename=`money-statement-${s.from}-to-${s.to}`;
+  if(kind==="csv")dl(new Blob(["\ufeff"+statementCsv(s)],{type:"text/csv;charset=utf-8"}),filename+".csv");
+  else if(kind==="html")dl(new Blob([docHtml],{type:"text/html;charset=utf-8"}),filename+".html");
+  else{const w=window.open("","_blank");if(!w)throw new Error("Allow pop-ups to print the PDF statement.");w.document.open();w.document.write(docHtml.replace("</body>","<script>window.print();</script></body>"));w.document.close();}
+ }catch(e){$("#stmtStatus").textContent=e.message;alert(e.message);}
+}
+$("#stmtPdf").onclick=()=>runStatementExport("pdf");
+$("#stmtCsv").onclick=()=>runStatementExport("csv");
+$("#stmtHtml").onclick=()=>runStatementExport("html");
+
 
 function editAcc(a){ea=a.id;$("#ainst").value=a.instId||"";$("#atype").value=a.type||TYPES[0];$("#aname").value=a.name;$("#anum").value=a.num||"";$("#abal").value=Math.abs(a.balance)/100;$("#aliabilityTerm").value=a.liabilityTerm||"short";$("#aMonthlyPayment").value=a.monthlyPaymentCents?String(a.monthlyPaymentCents/100):"";updateLiabilityFields();fillAccountMeta(a.accountMeta||{});$("#accForm").hidden=false;$("#addAcc").textContent="Update account";$("#acancel").hidden=$("#adel").hidden=false;scrollTo(0,0)}
 const endAcc=()=>{$("#accForm").hidden=true;ea=null;["aname","anum","abal","aMonthlyPayment"].forEach(i=>$("#"+i).value="");$("#aliabilityTerm").value="short";updateLiabilityFields();$("#addAcc").textContent="Add account";$("#acancel").hidden=$("#adel").hidden=true};
@@ -331,7 +392,7 @@ function updateLiabilityFields(){
  }).join("");
  if(fields.length)box.insertAdjacentHTML("afterbegin",'<p class="hint" style="grid-column:1/-1">Optional details for this account type. The account balance above remains the value used in your overall totals; avoid entering the same asset twice.</p>');
  if(type==="Loan Receivable")box.insertAdjacentHTML("afterbegin",'<p class="hint" style="grid-column:1/-1">This account automatically appears in Lend & Borrow. Enter the outstanding amount as a positive balance. Transfer money from your bank/cash account into this account when lending; transfer repayments back to your bank/cash account. Do not add the same loan again in the manual Lend & Borrow form.</p>');
- if(type==="Loan Payable")box.insertAdjacentHTML("afterbegin",'<p class="hint" style="grid-column:1/-1">This account automatically appears in Lend & Borrow and is counted as a liability. Enter the outstanding amount; it is stored as a negative account balance. Transfer borrowed money from this account to your bank/cash account when receiving it, and transfer repayments from your bank/cash account back to this account. Do not add the same borrowing again in the manual Lend & Borrow form.</p>');
+ if(type==="Loan Payable")box.insertAdjacentHTML("afterbegin",'<p class="hint" style="grid-column:1/-1">This account automatically appears in Lend & Borrow and is counted as a liability. You can create this account with an opening balance of 0.00. When the lender disburses money, transfer it from this Loan Payable account to your bank/cash account; the payable becomes negative and your bank balance increases. Transfer repayments from your bank/cash account back to this account. Do not add the same borrowing again in the manual Lend & Borrow form.</p>');
 }
 function readAccountMeta(){
  const type=$("#atype").value,meta={};
@@ -353,7 +414,7 @@ $("#cashflow").addEventListener("keydown",e=>{
 });
 $("#atype").addEventListener("change",updateLiabilityFields);$("#aliabilityTerm").addEventListener("change",updateLiabilityFields);updateLiabilityFields();
 $("#addAcc").onclick=()=>{if(!$("#ainst").value||!$("#aname").value.trim())return alert("Add an institution and enter an account name.");const t=$("#atype").value,b=Math.abs(cents($("#abal").value)),d={instId:$("#ainst").value,type:t,name:$("#aname").value.trim(),num:$("#anum").value.trim(),balance:DEBT.includes(t)?-b:cents($("#abal").value),accountMeta:readAccountMeta()};
-if(DEBT.includes(t)){d.liabilityTerm=$("#aliabilityTerm").value;if(d.liabilityTerm==="long"){d.monthlyPaymentCents=cents($("#aMonthlyPayment").value);if(d.monthlyPaymentCents<=0)return alert("Enter the monthly installment for a long-term loan.");}else d.monthlyPaymentCents=0;}
+if(DEBT.includes(t)){d.liabilityTerm=$("#aliabilityTerm").value;d.monthlyPaymentCents=d.liabilityTerm==="long"?Math.max(0,cents($("#aMonthlyPayment").value)):0;}
 Promise.resolve(ea?updateDoc(uref("accounts",ea),d):add("accounts",d)).then(endAcc).catch(bad)};
 $("#addSch").onclick=()=>{const a=cents($("#samt").value);if(a<=0||!$("#sname").value.trim()||(!$("#sfrom").value&&!$("#sto").value)||$("#sfrom").value===$("#sto").value||!$("#sdate").value)return alert("Enter a name, an amount, a next due date, and different From and To accounts (leave From empty for income, To empty for an expense).");
 const d={name:$("#sname").value.trim(),amount:a,fromId:$("#sfrom").value,toId:$("#sto").value,cat:$("#scat").value,freq:$("#sfreq").value,next:$("#sdate").value,total:Math.max(0,parseInt($("#stotal").value)||0),done:Math.max(0,parseInt($("#sdone").value)||0)};

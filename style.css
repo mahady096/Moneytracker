@@ -418,3 +418,11 @@ button.alt,.quick-action:not(.positive){color:var(--fg)}
 #adel:hover{background:color-mix(in srgb,var(--bad) 12%,transparent)}
 #addAcc{margin:2px 0 0;min-height:50px;font-size:1rem}
 @media(min-width:560px){.acc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#accountTypeFields,#liabilityFields{grid-template-columns:repeat(2,minmax(0,1fr))}#accountTypeFields::before,#accountTypeFields .hint,#liabilityFields .hint{grid-column:1/-1}}
+
+/* Searchable account selectors and custom statements */
+.account-picker{display:grid;gap:6px;min-width:0}
+.account-picker input[type=search]{width:100%;min-width:0}
+.statement-builder{margin:18px 0;padding:16px;border:1px solid var(--line,#dbe2ea);border-radius:14px;background:var(--card,#fff)}
+.statement-builder .grid{margin:12px 0}
+.statement-builder label{display:grid;gap:6px;font-size:.9rem}
+.statement-builder input,.statement-builder select{width:100%;min-width:0}

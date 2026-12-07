@@ -1,6 +1,6 @@
 # Money Tracker
 
-**Release candidate:** 2.5.2 Final Optimization
+**Release candidate:** 2.8.4 Account & Reporting Update
 
 Money Tracker is an English-language personal finance PWA with accounts, income, expenses, transfers, budgets, savings goals, scheduled payments, reports, exports, Smart Financial Insights, cloud backup/restore and an admin dashboard.
 
@@ -68,3 +68,14 @@ Do not deploy new Firestore rules until you have reviewed them and retained a se
 - Expanded account and institution types, plus expense categories.
 - Fixed Zakat deductions for negative account balances and added short-term / long-term debt classification with a 12-month installment cap.
 - See `RELEASE-NOTES-2.7.0.md` for testing and legacy-data behavior.
+
+
+## 2.8.4 account and reporting update
+
+- Loan Receivable and Loan Payable accounts can be created with a zero opening balance; monthly installment details are optional and EMI tracking is not required. Loan disbursements and repayments should be recorded through transfers to avoid double-counting.
+- Added searchable account selectors to scheduled-payment accounts, record account filters, and custom statement account selection. Existing transfer account search remains available.
+- Added custom date-range statements with account selection, statement type, category, transaction-type and note filters.
+- Added CSV/Excel-compatible and HTML downloads, plus browser Print / Save as PDF.
+- Account statements include opening balance, money in/out, running balance and closing balance; transfers are shown as account movements, not income or expenses.
+- Existing report downloads, Firestore collection names, document IDs and existing user data are preserved. No migration or data deletion is performed.
+- Advanced the service-worker cache namespace to `mw-v27`.
