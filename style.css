@@ -426,3 +426,9 @@ button.alt,.quick-action:not(.positive){color:var(--fg)}
 .statement-builder .grid{margin:12px 0}
 .statement-builder label{display:grid;gap:6px;font-size:.9rem}
 .statement-builder input,.statement-builder select{width:100%;min-width:0}
+
+/* ===== 2.8.5 statement builder alignment ===== */
+.statement-builder .grid{align-items:start}
+.statement-builder label.wide,.statement-builder .grid.g2>button:last-child:nth-child(odd){grid-column:1/-1}
+.statement-builder .account-picker select{margin:0}
+@media(max-width:420px){.statement-builder .grid.g2>button{min-height:48px}}

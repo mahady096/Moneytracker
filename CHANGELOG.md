@@ -105,3 +105,8 @@ Note: This development build does not yet include a connected generative AI serv
 - Redesigned the Add/Edit account form: visible field labels instead of long placeholders, full-width balance field with a short hint, single column on phones and two columns on wider screens.
 - Type-specific details (for example Loan Receivable) now sit in a tidy "Optional details" panel; explanatory notes appear as readable info callouts instead of stretching neighbouring fields.
 - Cancel and Delete buttons are full width; Delete is marked in red. No data or rules changes.
+
+
+## Version 2.8.5 (statement builder alignment)
+- Custom statement form: fields are top-aligned, the note search spans the full width and the last export button fills its row.
+- Service-worker cache namespace is now mw-v28. No data or rules changes.
