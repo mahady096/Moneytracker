@@ -1,5 +1,4 @@
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import{getFirestore,doc as fsDoc,getDoc as fsGetDoc}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword as si,createUserWithEmailAndPassword as su,GoogleAuthProvider,signInWithPopup,signOut,sendPasswordResetEmail,deleteUser}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import{initializeFirestore,persistentLocalCache,doc,getDoc,setDoc,addDoc,getDocs,updateDoc,deleteDoc,collection,query,orderBy,where,limit,startAfter,onSnapshot,runTransaction,serverTimestamp,Timestamp,writeBatch}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import{firebaseConfig}from"./firebase-config.js";
@@ -7,7 +6,7 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore
 // StockPulse is connected as a separate Firebase project. Its source app is never modified.
 const STOCKPULSE_FIREBASE_CONFIG={apiKey:"AIzaSyDdPlBysAhWdbJ8KLhwoQaf2Z5EkiYdOUg",authDomain:"my-share-market-495aa.firebaseapp.com",projectId:"my-share-market-495aa",storageBucket:"my-share-market-495aa.firebasestorage.app",messagingSenderId:"1022913056078",appId:"1:1022913056078:web:bcc317b13a880382d2221f"};
 const STOCKPULSE_SUPABASE_URL="https://dpdicusxlrdydajkcgev.supabase.co",STOCKPULSE_SUPABASE_ANON_KEY="sb_publishable_vIexTeuEoBjiFoA0F2w2Ag_3GUn_SMX",STOCKPULSE_AUTH_HOOK=STOCKPULSE_SUPABASE_URL+"/functions/v1/auth-hook";
-const stockApp=initializeApp(STOCKPULSE_FIREBASE_CONFIG,"MoneyTrackerStockPulseReadOnly"),stockAuth=getAuth(stockApp),stockDb=getFirestore(stockApp);
+const stockApp=initializeApp(STOCKPULSE_FIREBASE_CONFIG,"MoneyTrackerStockPulseReadOnly"),stockAuth=getAuth(stockApp);
 let stockPulseSnapshot=null,stockPulseLastSync=0,stockPulseSyncBusy=false,stockPulseAccessToken=null,stockPulseRefreshTimer=null;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=n=>(n/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}),cents=v=>{const n=Number.parseFloat(v||0);if(!Number.isFinite(n))return 0;const c=Math.round(n*100);return Number.isSafeInteger(c)?c:0};
@@ -506,8 +505,8 @@ async function refreshStockPulsePortfolio(force=false){
  if(stockPulseSyncBusy)return;const user=stockAuth.currentUser;if(!user)return;stockPulseSyncBusy=true;stockPulseStatus("Syncing read-only StockPulse portfolio…");
  try{
   const idToken=await user.getIdToken(force);const authRes=await fetch(STOCKPULSE_AUTH_HOOK,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({firebase_token:idToken})});const authData=await authRes.json().catch(()=>({}));if(!authRes.ok||!authData.token)throw new Error(authData.error||"StockPulse authorization failed.");stockPulseAccessToken=authData.token;
-  const uidStock=user.uid;const [portfolioRows,salesRows,metaSnap]=await Promise.all([stockPulseFetchTable("portfolios","*",{user_id:"eq."+uidStock,order:"created_at.asc",limit:"10000"}),stockPulseFetchTable("sales_history","*",{user_id:"eq."+uidStock,order:"created_at.asc",limit:"10000"}),fsGetDoc(fsDoc(stockDb,"portfolios_meta",uidStock)).catch(()=>null)]);
-  const meta=metaSnap?.exists()?metaSnap.data():{portfolios:[{id:"main",name:"Main Portfolio"}]};const tickers=[...new Set(portfolioRows.map(x=>String(x.share_name||"").trim().toUpperCase()).filter(Boolean))];const priceMap=await stockPulseGetPriceMap(tickers);const next=stockPulseCalculate(portfolioRows,salesRows,priceMap,meta);
+  const uidStock=user.uid;const [portfolioRows,salesRows]=await Promise.all([stockPulseFetchTable("portfolios","*",{user_id:"eq."+uidStock,order:"created_at.asc",limit:"10000"}),stockPulseFetchTable("sales_history","*",{user_id:"eq."+uidStock,order:"created_at.asc",limit:"10000"})]);
+  const meta={portfolios:[{id:"main",name:"Main Portfolio"}]};const tickers=[...new Set(portfolioRows.map(x=>String(x.share_name||"").trim().toUpperCase()).filter(Boolean))];const priceMap=await stockPulseGetPriceMap(tickers);const next=stockPulseCalculate(portfolioRows,salesRows,priceMap,meta);
   stockPulseSnapshot=next;stockPulseLastSync=Date.now();try{localStorage.setItem("mw:sp-snapshot:"+uid,JSON.stringify(next));localStorage.setItem("mw:sp-link:"+uid,JSON.stringify({email:user.email||"",uid:user.uid}));}catch(e){}
   draw();stockPulseStatus("Last synced: "+new Date(stockPulseLastSync).toLocaleString()+(next.missingPrices?" · "+next.missingPrices+" share price unavailable":" · All share prices available"));
  }catch(e){if(stockPulseSnapshot){stockPulseSnapshot.stale=true;draw();stockPulseStatus("Sync failed. Showing last successful snapshot. "+(e.message||""),true);}else stockPulseStatus(e.message||"StockPulse sync failed.",true);}
