@@ -432,3 +432,16 @@ button.alt,.quick-action:not(.positive){color:var(--fg)}
 .statement-builder label.wide,.statement-builder .grid.g2>button:last-child:nth-child(odd){grid-column:1/-1}
 .statement-builder .account-picker select{margin:0}
 @media(max-width:420px){.statement-builder .grid.g2>button{min-height:48px}}
+
+/* StockPulse read-only portfolio link */
+.stockpulse-panel{margin:0 0 18px;border:1px solid color-mix(in srgb,var(--ac) 35%,var(--bd));}
+.stockpulse-panel .stockpulse-value{padding:16px;margin:12px 0;background:var(--ac-soft);border-radius:14px;}
+.stockpulse-value small{display:block;color:var(--mut);font-weight:700;font-size:.78rem;}
+.stockpulse-value strong{display:block;font-size:clamp(1.5rem,5vw,2rem);margin-top:5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.stockpulse-panel #spConnectForm{margin-top:12px;}
+.stockpulse-panel #spConnectForm button{grid-column:1/-1;}
+.stockpulse-panel #spPortfolioDetails li{align-items:flex-start;}
+.stockpulse-panel #spPortfolioDetails li strong{white-space:nowrap;}
+.stockpulse-summary{background:var(--ac-soft);padding:12px;border-radius:10px;}
+
+.stockpulse-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stockpulse-metrics>div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;min-width:0}.stockpulse-metrics small{display:block;color:var(--mut);font-size:.72rem}.stockpulse-metrics b{display:block;margin-top:4px;font-size:.88rem;overflow-wrap:anywhere}@media(max-width:420px){.stockpulse-metrics{grid-template-columns:1fr}}

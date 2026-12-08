@@ -1,10 +1,20 @@
 # Money Tracker
 
-**Release candidate:** 2.8.4 Account & Reporting Update
+**Release candidate:** 2.8.5 StockPulse Read-only Portfolio Link
 
 Money Tracker is an English-language personal finance PWA with accounts, income, expenses, transfers, budgets, savings goals, scheduled payments, reports, exports, Smart Financial Insights, cloud backup/restore and an admin dashboard.
 
-**Stack:** HTML, CSS, JavaScript modules, Firebase Authentication, Cloud Firestore, Cloudflare Workers static assets.
+**Stack:** HTML, CSS, JavaScript modules, Firebase Authentication, Cloud Firestore, optional read-only StockPulse Firebase/Supabase portfolio retrieval, Cloudflare Workers static assets.
+
+## 2.8.5 StockPulse read-only portfolio integration
+
+- Added an optional StockPulse sign-in inside Money Tracker using the separate StockPulse Firebase project. The StockPulse password is submitted directly to Firebase Authentication; Money Tracker does not store it.
+- After sign-in, Money Tracker exchanges the StockPulse Firebase ID token with the existing StockPulse Supabase auth hook and performs read-only GET requests for the signed-in user's portfolio, sales history and market prices.
+- Shows Main / Sub Portfolio totals, share quantities, average buy prices, market prices, investment, current value, unrealized P/L and realized P/L where supplied by StockPulse data.
+- Adds the linked StockPulse market value to Money Tracker Assets and Net Worth exactly once only when Money Tracker currency is BDT and every held share has a current market price. The linked portfolio is not written into the cash ledger and does not create buy/sell cash transactions.
+- Uses a refresh on app open, manual refresh and a five-minute foreground refresh. If a refresh fails, the last successful snapshot remains visible with a stale/error status. StockPulse is unchanged, so there is no event/webhook push from StockPulse; freshness depends on these read operations.
+- The integration sends no portfolio writes to StockPulse. It does not add or modify StockPulse tables, functions, rules, triggers or code. StockPulse holdings are not automatically included in Zakat; users should enter only the applicable zakatable portion manually to avoid double counting.
+- No existing Money Tracker collection names, document IDs, transaction data or Android package ID are changed. The service-worker cache namespace is advanced to `mw-v29`.
 
 ## 2.5.2 final optimization notes
 
@@ -41,7 +51,7 @@ Money Tracker is an English-language personal finance PWA with accounts, income,
 
 ## Deploy
 
-Push the source to the connected GitHub branch. Cloudflare Workers should deploy the static assets from `wrangler.jsonc`. Users receive web changes the next time the hosted app is opened; the service-worker cache namespace is advanced to `mw-v15`.
+Push the source to the connected GitHub branch. Cloudflare Workers should deploy the static assets from `wrangler.jsonc`. Users receive web changes the next time the hosted app is opened; the service-worker cache namespace is advanced for each release (currently `mw-v29`).
 
 ## Android
 
@@ -49,6 +59,14 @@ Push the source to the connected GitHub branch. Cloudflare Workers should deploy
 - `.well-known/assetlinks.json` retains the existing signing certificate fingerprint.
 - Web-only changes do not require a new APK when the Android TWA simply loads the hosted site.
 - Native Android changes require a new signed build using the original keystore and an incremented versionCode. Never upload the keystore or its passwords to GitHub.
+
+## StockPulse connection setup and verification
+
+1. Deploy the Money Tracker source to the existing Cloudflare Pages/Workers static-assets project.
+2. Open Money Tracker → Accounts → StockPulse Portfolio and sign in using the existing StockPulse email/password. Do not send the password to anyone or add it to source code.
+3. The StockPulse Firebase-to-Supabase auth hook must accept requests from the Money Tracker origin and the signed-in StockPulse user must have read access to `portfolios`, `sales_history`, `dse_live_data` and `cse_market_data`. If the auth hook or Supabase RLS rejects the request, the integration will show the error and will not alter StockPulse.
+4. Confirm that Money Tracker currency is BDT before expecting the StockPulse amount to be included in Net Worth. When a share price is unavailable, the partial portfolio value is shown but excluded from Net Worth to avoid understating assets.
+5. Test link, refresh, disconnect, reconnect, sub-portfolio separation, sold-share quantities, and a failed-refresh stale snapshot with a non-production test account.
 
 ## Release verification still required
 
