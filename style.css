@@ -445,3 +445,31 @@ button.alt,.quick-action:not(.positive){color:var(--fg)}
 .stockpulse-summary{background:var(--ac-soft);padding:12px;border-radius:10px;}
 
 .stockpulse-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stockpulse-metrics>div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;min-width:0}.stockpulse-metrics small{display:block;color:var(--mut);font-size:.72rem}.stockpulse-metrics b{display:block;margin-top:4px;font-size:.88rem;overflow-wrap:anywhere}@media(max-width:420px){.stockpulse-metrics{grid-template-columns:1fr}}
+
+/* Friendly account-first layout and Impeccable-inspired interaction polish */
+.accounts-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 0 14px;padding:17px 18px;border:1px solid var(--bd);border-radius:20px;background:linear-gradient(135deg,var(--card),color-mix(in srgb,var(--ac-soft) 55%,var(--card)));box-shadow:var(--shadow)}
+.accounts-heading h3{font-size:1.18rem;margin:0 0 5px;letter-spacing:-.025em}
+.accounts-heading .eyebrow{margin-bottom:5px}
+.accounts-heading .hint{margin:0;max-width:620px}
+.accounts-mark{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:14px;background:var(--ac-soft);color:var(--ac);font-size:1.35rem}
+.add-institution{width:100%;margin:0 0 14px;min-height:48px;border-style:dashed;border-width:1.5px;font-weight:750}
+#insts h4[data-i],#insts h4:not([data-i]){margin:20px 2px 9px;padding:0 2px 9px;border-bottom:1px solid var(--bd);font-size:1rem;letter-spacing:-.01em}
+#insts h4 small{font-size:.76rem;font-variant-numeric:tabular-nums}
+#insts .tiles{margin-top:10px;margin-bottom:18px}
+#insts .tile{min-height:88px;display:flex;flex-direction:column;justify-content:center;padding:15px 16px}
+#insts .tile small{font-size:.8rem;font-weight:650}
+#insts .tile b{font-size:1.08rem;font-variant-numeric:tabular-nums}
+#insts .tile:focus-visible{outline:3px solid color-mix(in srgb,var(--ac) 55%,transparent);outline-offset:3px}
+.stockpulse-panel{margin-top:24px;border:1px solid color-mix(in srgb,var(--gold2) 38%,var(--bd));background:linear-gradient(145deg,var(--card),color-mix(in srgb,var(--gold2) 6%,var(--card)))}
+.stockpulse-panel .eyebrow{color:var(--gold)}
+.stockpulse-panel .section-head{align-items:flex-start}
+.stockpulse-panel .stockpulse-value{border:1px solid color-mix(in srgb,var(--gold2) 28%,var(--bd));background:color-mix(in srgb,var(--gold2) 10%,var(--card));border-radius:16px}
+.stockpulse-panel #spPortfolioDetails h4{margin-top:18px}
+.stockpulse-panel #spPortfolioDetails ul{margin-bottom:10px}
+.stockpulse-panel #spPortfolioDetails li{gap:10px}
+.stockpulse-panel #spPortfolioDetails li strong{font-variant-numeric:tabular-nums}
+.summary-detail-row.stockpulse-summary{margin-top:12px;border-top:1px dashed var(--gold2);padding-top:14px}
+button,input,select{touch-action:manipulation}
+button:focus-visible,.tile:focus-visible{outline-offset:3px}
+@media(max-width:560px){.accounts-heading{padding:14px;border-radius:17px}.accounts-mark{width:38px;height:38px;flex-basis:38px}.accounts-heading h3{font-size:1.05rem}#insts .tile{min-height:82px;padding:12px}.stockpulse-panel{margin-top:20px}}
+@media(prefers-reduced-motion:no-preference){#insts .tile{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}#insts .tile:active{transform:scale(.985)}}
