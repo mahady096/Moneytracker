@@ -541,7 +541,7 @@ function openSummaryDetails(kind) {
     if(kind==="asset"&&cur==="BDT"&&stockPulseSnapshot?.currentValue>0&&stockPulseSnapshot.missingPrices===0){
       total+=cents(stockPulseSnapshot.currentValue);
       const spRows=(stockPulseSnapshot.stocks||[]).map(st=>`<li class="summary-detail-row"><span><b>${esc(st.shareName)}</b><small>StockPulse · ${Number(st.quantity).toLocaleString()} shares × ${money(cents(st.currentPrice))}</small></span><strong>${money(cents(st.currentValue))}</strong></li>`).join("");
-      rows=accountRows+`<li class="summary-detail-row stockpulse-summary"><span><b>StockPulse Portfolio</b><small>${esc(stockPulseSnapshot.portfolioCount||1)} portfolios · Read-only · ${stockPulseSnapshot.stale?"Last successful snapshot":"Synced"}</small></span><strong>${money(cents(stockPulseSnapshot.currentValue))}</strong></li>`+spRows;
+      rows=`<li class="summary-detail-row stockpulse-summary"><span><b>StockPulse Portfolio</b><small>${esc(stockPulseSnapshot.portfolioCount||1)} portfolios · Read-only · ${stockPulseSnapshot.stale?"Last successful snapshot":"Synced"}</small></span><strong>${money(cents(stockPulseSnapshot.currentValue))}</strong></li>`+spRows+accountRows;
     }
     description = kind === "asset"
       ? "Accounts with a positive balance."

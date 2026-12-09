@@ -1,3 +1,8 @@
+# Money Tracker 2.9.0
+- Product-wide premium friendly UI refinement.
+- Normal accounts now appear before the StockPulse read-only portfolio panel.
+- Improved responsive navigation and consistent visual styling.
+
 ## Version 2.8.2 — Loan Payable & Unified Lend/Borrow
 - Added Loan Payable account type with lender, contact, borrowed date, due date and purpose details.
 - Loan Receivable and Loan Payable accounts now appear automatically in Lend & Borrow.
