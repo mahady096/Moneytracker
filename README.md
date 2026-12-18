@@ -1,12 +1,20 @@
 # Money Tracker
 
-**Release candidate:** 2.8.5 StockPulse Read-only Portfolio Link
+**Release:** 2.9.1 Stability & Accuracy Update
 
 Money Tracker is an English-language personal finance PWA with accounts, income, expenses, transfers, budgets, savings goals, scheduled payments, reports, exports, Smart Financial Insights, cloud backup/restore and an admin dashboard.
 
 **Stack:** HTML, CSS, JavaScript modules, Firebase Authentication, Cloud Firestore, optional read-only StockPulse Firebase/Supabase portfolio retrieval, Cloudflare Workers static assets.
 
-## 2.8.5 StockPulse read-only portfolio integration
+## 2.9.1 Stability & Accuracy Update
+
+- StockPulse portfolio names and counts are now loaded from the existing read-only `portfolios_meta/{uid}` Firestore document. Unknown portfolio IDs present in holdings or sales history remain visible as a safe fallback; no StockPulse data is written.
+- The dashboard now loads six calendar months of transaction history on first app load so the “Last 6 months” cash-flow chart has the data window it advertises. Opening Reports still expands the record window to 12 months as before.
+- Updated the Money Tracker profile version marker to `2.9.1` and advanced the service-worker cache namespace to `mw-v32`.
+- Existing backup cadence, retention, restore-merge behavior, Firestore collection/document IDs, Money Tracker data and Android package ID are unchanged.
+- StockPulse metadata is read from its existing Firebase project. If metadata read permission is unavailable, portfolio grouping falls back to IDs present in the read-only holdings and sales rows.
+
+## StockPulse read-only portfolio integration (introduced in 2.8.5)
 
 - Added an optional StockPulse sign-in inside Money Tracker using the separate StockPulse Firebase project. The StockPulse password is submitted directly to Firebase Authentication; Money Tracker does not store it.
 - After sign-in, Money Tracker exchanges the StockPulse Firebase ID token with the existing StockPulse Supabase auth hook and performs read-only GET requests for the signed-in user's portfolio, sales history and market prices.
@@ -14,7 +22,7 @@ Money Tracker is an English-language personal finance PWA with accounts, income,
 - Adds the linked StockPulse market value to Money Tracker Assets and Net Worth exactly once only when Money Tracker currency is BDT and every held share has a current market price. The linked portfolio is not written into the cash ledger and does not create buy/sell cash transactions.
 - Uses a refresh on app open, manual refresh and a five-minute foreground refresh. If a refresh fails, the last successful snapshot remains visible with a stale/error status. StockPulse is unchanged, so there is no event/webhook push from StockPulse; freshness depends on these read operations.
 - The integration sends no portfolio writes to StockPulse. It does not add or modify StockPulse tables, functions, rules, triggers or code. StockPulse holdings are not automatically included in Zakat; users should enter only the applicable zakatable portion manually to avoid double counting.
-- No existing Money Tracker collection names, document IDs, transaction data or Android package ID are changed. The service-worker cache namespace is advanced to `mw-v29`.
+- No existing Money Tracker collection names, document IDs, transaction data or Android package ID are changed. At the time of introduction, the service-worker cache namespace was advanced to `mw-v29`.
 
 ## 2.5.2 final optimization notes
 
@@ -51,7 +59,7 @@ Money Tracker is an English-language personal finance PWA with accounts, income,
 
 ## Deploy
 
-Push the source to the connected GitHub branch. Cloudflare Workers should deploy the static assets from `wrangler.jsonc`. Users receive web changes the next time the hosted app is opened; the service-worker cache namespace is advanced for each release (currently `mw-v29`).
+Push the source to the connected GitHub branch. Cloudflare Workers should deploy the static assets from `wrangler.jsonc`. Users receive web changes the next time the hosted app is opened; the service-worker cache namespace is advanced for each release (currently `mw-v32`).
 
 ## Android
 

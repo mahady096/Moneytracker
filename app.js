@@ -1,12 +1,12 @@
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword as si,createUserWithEmailAndPassword as su,GoogleAuthProvider,signInWithPopup,signOut,sendPasswordResetEmail,deleteUser}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{initializeFirestore,persistentLocalCache,doc,getDoc,setDoc,addDoc,getDocs,updateDoc,deleteDoc,collection,query,orderBy,where,limit,startAfter,onSnapshot,runTransaction,serverTimestamp,Timestamp,writeBatch}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{initializeFirestore,getFirestore,persistentLocalCache,doc,getDoc,setDoc,addDoc,getDocs,updateDoc,deleteDoc,collection,query,orderBy,where,limit,startAfter,onSnapshot,runTransaction,serverTimestamp,Timestamp,writeBatch}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import{firebaseConfig}from"./firebase-config.js";
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
 // StockPulse is connected as a separate Firebase project. Its source app is never modified.
 const STOCKPULSE_FIREBASE_CONFIG={apiKey:"AIzaSyDdPlBysAhWdbJ8KLhwoQaf2Z5EkiYdOUg",authDomain:"my-share-market-495aa.firebaseapp.com",projectId:"my-share-market-495aa",storageBucket:"my-share-market-495aa.firebasestorage.app",messagingSenderId:"1022913056078",appId:"1:1022913056078:web:bcc317b13a880382d2221f"};
 const STOCKPULSE_SUPABASE_URL="https://dpdicusxlrdydajkcgev.supabase.co",STOCKPULSE_SUPABASE_ANON_KEY="sb_publishable_vIexTeuEoBjiFoA0F2w2Ag_3GUn_SMX",STOCKPULSE_AUTH_HOOK=STOCKPULSE_SUPABASE_URL+"/functions/v1/auth-hook";
-const stockApp=initializeApp(STOCKPULSE_FIREBASE_CONFIG,"MoneyTrackerStockPulseReadOnly"),stockAuth=getAuth(stockApp);
+const stockApp=initializeApp(STOCKPULSE_FIREBASE_CONFIG,"MoneyTrackerStockPulseReadOnly"),stockAuth=getAuth(stockApp),stockDb=getFirestore(stockApp);
 let stockPulseSnapshot=null,stockPulseLastSync=0,stockPulseSyncBusy=false,stockPulseAccessToken=null,stockPulseRefreshTimer=null;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=n=>(n/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}),cents=v=>{const n=Number.parseFloat(v||0);if(!Number.isFinite(n))return 0;const c=Math.round(n*100);return Number.isSafeInteger(c)?c:0};
@@ -35,7 +35,7 @@ const ACCOUNT_META_FIELDS={
  "Loan Payable":[["lenderName","Lender name","text",""],["lenderContact","Lender contact (optional)","text",""],["dateBorrowed","Date borrowed","date",""],["dueDate","Expected repayment date","date",""],["loanPurpose","Purpose / note","text",""]]
 };
 const CATS=["Food","Groceries","Dining","Transport","Fuel","Vehicle maintenance","Bills","Utilities","Phone & Internet","Rent","Home maintenance","Shopping","Health","Education","Family & Kids","Personal care","Entertainment","Travel","Subscriptions","Insurance","Taxes","Fees & Charges","Gifts & Charity","Business","Debt repayment","Savings","Salary","Interest & Profit","Other"],EXTRA=["categories","debts","goals","zakatAssets","zakatSettings","zakatHistory"],bad=e=>alert(e.message||e);
-let dueBusy=0,dueAt=0,cfg=null,slT=null,back=3,recSub=null,recCursor=null,recFirstCursor=null,recOlder=[],recHasMore=false,recLoading=false,recPaged=false,recFrom=null,lim=50,fr=[],ea=null,es=null,ed=null,uid,cur="BDT",D={institutions:[],accounts:[],records:[],scheduled:[],budgets:[],categories:[],debts:[],goals:[],zakatAssets:[],zakatSettings:[],zakatHistory:[]},L={},subs=[],due=0,autoBackupStarted=false;
+let dueBusy=0,dueAt=0,cfg=null,slT=null,back=6,recSub=null,recCursor=null,recFirstCursor=null,recOlder=[],recHasMore=false,recLoading=false,recPaged=false,recFrom=null,lim=50,fr=[],ea=null,es=null,ed=null,uid,cur="BDT",D={institutions:[],accounts:[],records:[],scheduled:[],budgets:[],categories:[],debts:[],goals:[],zakatAssets:[],zakatSettings:[],zakatHistory:[]},L={},subs=[],due=0,autoBackupStarted=false;
 const show=id=>["auth","onboard","app"].forEach(s=>$("#"+s).hidden=s!==id);
 const uref=(...p)=>doc(db,"users",uid,...p),ucol=n=>collection(db,"users",uid,n),add=(n,d)=>addDoc(ucol(n),{...d,createdAt:serverTimestamp()}).catch(bad);
 const cred=()=>[auth,$("#email").value.trim(),$("#pass").value],err=e=>$("#err").textContent=e.message;
@@ -465,8 +465,8 @@ if(sl.length>1)slT=setInterval(()=>{if(document.hidden)return;const w=box.client
 async function checkAccount(){const isSuperAdmin=auth.currentUser?.emailVerified===true&&(auth.currentUser?.email||"").toLowerCase()==="admin.moneytracker@gmail.com";$("#adminBtn").hidden=true;try{const pr=doc(db,"profiles",uid),[s,ban]=await Promise.all([getDoc(pr),getDoc(doc(db,"blockedUsers",uid))]),d=s.exists()?s.data():null;
 if((d&&d.blocked)||ban.exists()){alert("Your account has been suspended. Please contact the administrator.");localStorage.removeItem("mw:chk:"+uid);localStorage.removeItem("mw:adm:"+uid);signOut(auth);return}
 const em=auth.currentUser.email||"";
-if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.8.5"});}
-else if(Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.8.5"})}catch(e){}
+if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.9.1"});}
+else if(Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.9.1"})}catch(e){}
 if(isSuperAdmin){try{const ad=(await getDoc(doc(db,"admins",uid))).exists();$("#adminBtn").hidden=!ad;localStorage.setItem("mw:adm:"+uid,ad?"1":"0")}catch(e){$("#adminBtn").hidden=true}}else{$("#adminBtn").hidden=true;localStorage.removeItem("mw:adm:"+uid)}}
 let msgAt=0;async function loadMsgs(force){if(!force&&Date.now()-msgAt<60000)return;msgAt=Date.now();try{const s=await getDocs(query(collection(db,"messages"),where("uid","==",uid),limit(50))),l=s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||0));$("#myMsgs").innerHTML=l.map(m=>`<li><span>${esc(m.text)}<small>${m.createdAt?m.createdAt.toDate().toLocaleString():"sending"}${m.reply?", Admin reply: "+esc(m.reply):", awaiting reply"}</small></span></li>`).join("")||"<li>No messages yet.</li>"}catch(e){$("#myMsgs").innerHTML="<li>Messages are unavailable right now.</li>"}}
 $("#msgSend").onclick=async()=>{const t=$("#msgText").value.trim(),k="mwmsg:"+uid;if(!t)return alert("Write a message first.");if(Date.now()-(+localStorage.getItem(k)||0)<30000)return alert("Please wait a moment before sending another message.");try{await addDoc(collection(db,"messages"),{uid,email:auth.currentUser.email||"",text:t.slice(0,1000),status:"new",createdAt:serverTimestamp()});localStorage.setItem(k,Date.now());$("#msgText").value="";alert("Message sent to the admin.");loadMsgs(true)}catch(e){bad(e)}};
@@ -490,6 +490,21 @@ async function stockPulseGetPriceMap(tickers){
  }
  return out;
 }
+async function stockPulseGetPortfolioMeta(userId,portfolioRows=[],salesRows=[]){
+ const fallback=[{id:"main",name:"Main Portfolio",type:"main"}];
+ let portfolios=fallback;
+ try{
+  const snap=await getDoc(doc(stockDb,"portfolios_meta",userId));
+  const raw=snap.exists()?snap.data()?.portfolios:null;
+  if(Array.isArray(raw)&&raw.length){
+   const seen=new Set();portfolios=raw.filter(p=>p&&p.id!=null&&String(p.id).trim()&&!seen.has(String(p.id))&&seen.add(String(p.id))).map(p=>({id:String(p.id),name:String(p.name||p.id),type:p.type||"sub"}));
+  }
+ }catch(e){console.warn("StockPulse portfolio metadata is unavailable; using portfolio IDs from read-only rows.",e?.message||e)}
+ const known=new Set(portfolios.map(p=>p.id));
+ for(const row of [...portfolioRows,...salesRows]){const id=String(row.portfolio_id||"main");if(!known.has(id)){portfolios.push({id,name:id==="main"?"Main Portfolio":id,type:id==="main"?"main":"sub"});known.add(id)}}
+ if(!portfolios.length)portfolios=fallback;
+ return {portfolios};
+}
 function stockPulseCalculate(portfolioRows,salesRows,priceMap,meta){
  const sold=new Map(),realizedByPortfolio=new Map();for(const x of salesRows){const t=String(x.share_name||"").trim().toUpperCase(),pid=String(x.portfolio_id||"main"),q=Math.max(0,Number(x.quantity_sold)||0),key=t+"::"+pid;if(t&&q)sold.set(key,(sold.get(key)||0)+q);realizedByPortfolio.set(pid,(realizedByPortfolio.get(pid)||0)+(Number(x.profit_or_loss)||0));}
  const lotsByTicker=new Map();for(const x of portfolioRows){const t=String(x.share_name||"").trim().toUpperCase(),q=Math.max(0,Number(x.quantity)||0),p=Math.max(0,Number(x.buy_price)||0),commission=Math.max(0,Number(x.commission)||0);if(!t||!q)continue;if(!lotsByTicker.has(t))lotsByTicker.set(t,[]);lotsByTicker.get(t).push({qty:q,price:p,costPrice:p+(commission/q),portfolioId:String(x.portfolio_id||"main"),date:x.date||x.created_at||""});}
@@ -506,7 +521,7 @@ async function refreshStockPulsePortfolio(force=false){
  try{
   const idToken=await user.getIdToken(force);const authRes=await fetch(STOCKPULSE_AUTH_HOOK,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({firebase_token:idToken})});const authData=await authRes.json().catch(()=>({}));if(!authRes.ok||!authData.token)throw new Error(authData.error||"StockPulse authorization failed.");stockPulseAccessToken=authData.token;
   const uidStock=user.uid;const [portfolioRows,salesRows]=await Promise.all([stockPulseFetchTable("portfolios","*",{user_id:"eq."+uidStock,order:"created_at.asc",limit:"10000"}),stockPulseFetchTable("sales_history","*",{user_id:"eq."+uidStock,order:"created_at.asc",limit:"10000"})]);
-  const meta={portfolios:[{id:"main",name:"Main Portfolio"}]};const tickers=[...new Set(portfolioRows.map(x=>String(x.share_name||"").trim().toUpperCase()).filter(Boolean))];const priceMap=await stockPulseGetPriceMap(tickers);const next=stockPulseCalculate(portfolioRows,salesRows,priceMap,meta);
+  const meta=await stockPulseGetPortfolioMeta(uidStock,portfolioRows,salesRows);const tickers=[...new Set(portfolioRows.map(x=>String(x.share_name||"").trim().toUpperCase()).filter(Boolean))];const priceMap=await stockPulseGetPriceMap(tickers);const next=stockPulseCalculate(portfolioRows,salesRows,priceMap,meta);
   stockPulseSnapshot=next;stockPulseLastSync=Date.now();try{localStorage.setItem("mw:sp-snapshot:"+uid,JSON.stringify(next));localStorage.setItem("mw:sp-link:"+uid,JSON.stringify({email:user.email||"",uid:user.uid}));}catch(e){}
   draw();stockPulseStatus("Last synced: "+new Date(stockPulseLastSync).toLocaleString()+(next.missingPrices?" · "+next.missingPrices+" share price unavailable":" · All share prices available"));
  }catch(e){if(stockPulseSnapshot){stockPulseSnapshot.stale=true;draw();stockPulseStatus("Sync failed. Showing last successful snapshot. "+(e.message||""),true);}else stockPulseStatus(e.message||"StockPulse sync failed.",true);}

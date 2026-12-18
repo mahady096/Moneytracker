@@ -1,4 +1,12 @@
-# Money Tracker 2.9.0
+# Money Tracker 2.9.1
+
+## Version 2.9.1 — Stability & Accuracy Update
+- Read the existing StockPulse portfolio metadata document to display real portfolio names and counts; fall back to observed IDs without writing to StockPulse.
+- Load six months of records by default so the dashboard cash-flow chart matches its stated period.
+- Align app profile version and service-worker cache version (`mw-v32`).
+- Preserve existing Money Tracker data, backup behavior, Firestore document IDs and Android package ID.
+
+## Version 2.9.0 — Premium Friendly UI Refresh
 - Product-wide premium friendly UI refinement.
 - Normal accounts now appear before the StockPulse read-only portfolio panel.
 - Improved responsive navigation and consistent visual styling.
