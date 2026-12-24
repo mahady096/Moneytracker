@@ -1,3 +1,18 @@
+# Money Tracker 2.11.0
+
+## Version 2.11.0 — Strong Offline Mode
+- Offline status banner and network-only action guards.
+- Firestore offline write queue UX (sync on reconnect).
+- Service worker `mw-v34`, profile `2.11.0`.
+
+# Money Tracker 2.10.0
+
+## Version 2.10.0 — Language & Insights Update
+- English / বাংলা language toggle for main UI labels and Smart Insights.
+- Improved Smart Insights (savings rate, spending gap, month comparison, upcoming scheduled payments, low-income warning).
+- Service-worker cache `mw-v33`, profile version `2.10.0`.
+- No data model or Firestore rules changes.
+
 # Money Tracker 2.9.1
 
 ## Version 2.9.1 — Stability & Accuracy Update

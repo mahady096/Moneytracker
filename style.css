@@ -557,3 +557,11 @@ button.alt:hover { background:var(--ac-soft); border-color:var(--ac); color:var(
   #nav { display:none!important; }
   .tab>ul, #recs, #schs, #buds, #goals, #debts { box-shadow:none; }
 }
+
+
+/* Offline mode */
+.offline-banner{display:flex;align-items:center;gap:10px;padding:10px 14px;margin:0 0 14px;border-radius:12px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-size:.9rem;font-weight:600;line-height:1.35}
+.offline-banner[hidden]{display:none!important}
+[data-theme="dark"] .offline-banner,.offline-banner.darkish{background:#3b2f14;color:#fde68a;border-color:#b45309}
+body.offline .net-only{opacity:.55;pointer-events:none}
+body.offline .net-only::after{content:""; }

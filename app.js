@@ -9,6 +9,57 @@ const STOCKPULSE_SUPABASE_URL="https://dpdicusxlrdydajkcgev.supabase.co",STOCKPU
 const stockApp=initializeApp(STOCKPULSE_FIREBASE_CONFIG,"MoneyTrackerStockPulseReadOnly"),stockAuth=getAuth(stockApp),stockDb=getFirestore(stockApp);
 let stockPulseSnapshot=null,stockPulseLastSync=0,stockPulseSyncBusy=false,stockPulseAccessToken=null,stockPulseRefreshTimer=null;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* i18n — English / বাংলা */
+let lang="en";
+try{lang=localStorage.getItem("mw-lang")==="bn"?"bn":"en"}catch(e){}
+const I18N={
+ en:{
+  home:"Home",acc:"Accounts",rec:"Records",sch:"Schedule",bud:"Plan",zakat:"Zakat",rep:"Reports",
+  settings:"Settings",signout:"Sign out",theme:"Theme",langBtn:"বাংলা",
+  networth:"Net worth",assets:"Assets",debts:"Debts",income:"Income",spent:"Spent",
+  insights:"Smart insights",viewDetails:"View details →",
+  signin:"Sign in",create:"Create account",google:"Continue with Google",forgot:"Forgot password?",
+  currencyTitle:"Choose your currency",continue:"Continue",
+  saveRecord:"Save record",updateRecord:"Update record"
+ },
+ bn:{
+  home:"হোম",acc:"অ্যাকাউন্ট",rec:"লেনদেন",sch:"সিডিউল",bud:"পরিকল্পনা",zakat:"যাকাত",rep:"রিপোর্ট",
+  settings:"সেটিংস",signout:"সাইন আউট",theme:"থিম",langBtn:"English",
+  networth:"নেট ওয়ার্থ",assets:"সম্পদ",debts:"ঋণ",income:"আয়",spent:"খরচ",
+  insights:"স্মার্ট ইনসাইটস",viewDetails:"বিস্তারিত →",
+  signin:"সাইন ইন",create:"অ্যাকাউন্ট তৈরি",google:"Google দিয়ে চালিয়ে যান",forgot:"পাসওয়ার্ড ভুলেছেন?",
+  currencyTitle:"আপনার মুদ্রা বেছে নিন",continue:"চালিয়ে যান",
+  saveRecord:"রেকর্ড সংরক্ষণ",updateRecord:"রেকর্ড আপডেট"
+ }
+};
+function t(k){return(I18N[lang]||I18N.en)[k]||(I18N.en[k]||k)}
+function applyLang(){
+ document.documentElement.lang=lang==="bn"?"bn":"en";
+ const map=[
+  ["#nav [data-t=home]",t("home")],["#nav [data-t=acc]",t("acc")],["#nav [data-t=rec]",t("rec")],
+  ["#nav [data-t=sch]",t("sch")],["#nav [data-t=bud]",t("bud")],["#nav [data-t=zakat]",t("zakat")],["#nav [data-t=rep]",t("rep")],
+  ["#setb",t("settings")],["#out",t("signout")],
+  ["#login",t("signin")],["#signup",t("create")],["#google",t("google")],["#forgot",t("forgot")],
+  ["#start",t("continue")]
+ ];
+ map.forEach(([sel,txt])=>{const el=$(sel);if(el)el.textContent=txt});
+ const lb=$("#langToggle");if(lb)lb.textContent=t("langBtn");
+ // Summary card labels
+ document.querySelectorAll(".summary-card small,.hero small").forEach(el=>{
+  const k=(el.textContent||"").trim().toLowerCase();
+  if(k.includes("net worth")||k.includes("নেট"))el.textContent=t("networth");
+  else if(k.includes("asset")||k.includes("সম্পদ"))el.textContent=t("assets");
+  else if(k.includes("debt")||k.includes("ঋণ"))el.textContent=t("debts");
+  else if(k.includes("income")||k.includes("আয়"))el.textContent=t("income");
+  else if(k.includes("spent")||k.includes("খরচ"))el.textContent=t("spent");
+ });
+ document.querySelectorAll(".summary-card span").forEach(el=>{if(el.textContent.includes("View")||el.textContent.includes("বিস্তারিত"))el.textContent=t("viewDetails")});
+ const ih=document.querySelector("#insights")?.previousElementSibling; // may not exist
+ try{localStorage.setItem("mw-lang",lang)}catch(e){}
+ if(typeof drawSmartInsights==="function"&&typeof D!=="undefined"&&D.records)drawSmartInsights();
+ const ot=$("#offlineText");if(ot&&typeof isOnline==="function"&&!isOnline()&&typeof offlineMsg==="function")ot.textContent=offlineMsg();
+}
+
 const fmt=n=>(n/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}),cents=v=>{const n=Number.parseFloat(v||0);if(!Number.isFinite(n))return 0;const c=Math.round(n*100);return Number.isSafeInteger(c)?c:0};
 const localDate=(d=new Date())=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${day}`},monthKey=(d=new Date())=>localDate(d).slice(0,7);
 const KINDS=["Bank","Mobile banking","Stock market","Brokerage","Insurance","Government savings","Cooperative","Employer benefits","Cash","Other"],TYPES=["Savings","Current","Salary account","DPS (recurring deposit)","Fixed deposit","Recurring deposit","Mobile wallet (MFS)","Cash","Investment","Brokerage","Shares / Stocks","Mutual fund","Sukuk / Bonds","Gold","Provident fund","Pension","Insurance","Real estate","Vehicle","Loan Receivable","Loan Payable","Loan","Personal loan","Mortgage","Auto loan","Education loan","Business loan","Credit card","Overdraft","Other asset"],DEBT=["Loan Payable","Loan","Personal loan","Mortgage","Auto loan","Education loan","Business loan","Credit card","Overdraft"];
@@ -58,6 +109,52 @@ let themeMode="auto";
 try{themeMode=themeModes.includes(localStorage.getItem("mw-theme"))?localStorage.getItem("mw-theme"):"auto"}catch(e){}
 applyTheme(themeMode);
 $("#themeToggle").onclick=()=>{themeMode=themeModes[(themeModes.indexOf(themeMode)+1)%themeModes.length];applyTheme(themeMode)};
+$("#langToggle")&&($("#langToggle").onclick=()=>{lang=lang==="bn"?"en":"bn";applyLang();});
+applyLang();
+
+/* ——— Strong offline mode ———
+ * Firestore persistentLocalCache already queues writes offline.
+ * This layer adds clear UX, guards pure-network actions, and improves SW recovery.
+ */
+const NET_ONLY_IDS=["cloudBackup","cloudRestore","spConnect","spRefresh","adminBtn","google"];
+function isOnline(){return navigator.onLine!==false}
+function offlineMsg(){
+  return lang==="bn"
+    ?"আপনি অফলাইন। ডেটা দেখা ও নতুন রেকর্ড যোগ করা যাবে — অনলাইন হলে নিজে থেকে সিঙ্ক হবে।"
+    :"You are offline. You can still view data and add records — they will sync when you are back online.";
+}
+function onlineMsg(){
+  return lang==="bn"?"আবার অনলাইন। পরিবর্তনগুলো সিঙ্ক হচ্ছে…":"Back online. Syncing your changes…";
+}
+function setOfflineUI(off){
+  document.body.classList.toggle("offline",!!off);
+  const ban=$("#offlineBanner"),txt=$("#offlineText");
+  if(ban){ban.hidden=!off;if(txt)txt.textContent=offlineMsg()}
+  NET_ONLY_IDS.forEach(id=>{const el=$("#"+id);if(el){el.classList.add("net-only");el.disabled=!!off||el.dataset.forceDisabled==="1"}});
+  // StockPulse connect form fields
+  ["spEmail","spPassword"].forEach(id=>{const el=$("#"+id);if(el)el.disabled=!!off});
+}
+function onConnectivityChange(){
+  const off=!isOnline();
+  setOfflineUI(off);
+  if(!off){
+    toast(onlineMsg());
+    // Retry auto backup and StockPulse refresh when connectivity returns
+    if(uid){
+      autoBackupStarted=false;
+      setTimeout(()=>maybeAutoCloudBackup(),2000);
+      if(stockAuth.currentUser)setTimeout(()=>refreshStockPulsePortfolio(false),1500);
+    }
+  }
+}
+window.addEventListener("online",onConnectivityChange);
+window.addEventListener("offline",onConnectivityChange);
+setOfflineUI(!isOnline());
+
+// Guard cloud backup / restore when offline
+const _cloudBackupClick=$("#cloudBackup")&&$("#cloudBackup").onclick;
+const _cloudRestoreClick=$("#cloudRestore")&&$("#cloudRestore").onclick;
+
 document.addEventListener("click",e=>{
  const b=e.target.closest("[data-quick]");if(!b)return;
  const kind=b.dataset.quick;tab("rec");$("#type").value=kind;$("#type").dispatchEvent(new Event("change"));
@@ -117,18 +214,22 @@ $("#debts").innerHTML=`<li><span>You will receive<small>Loan Receivable accounts
 drawSmartInsights();drawRep();drawZakat();drawStockPulsePanel();}
 function drawSmartInsights(){
  const now=new Date(),m=monthKey(),prev=new Date(now.getFullYear(),now.getMonth()-1,1),pm=monthKey(prev);
- let income=0,expense=0,prevExpense=0;const categories={};
- D.records.forEach(r=>{const k=day(r).slice(0,7);if(k===m&&r.type==="income")income+=r.amount;if(k===m&&r.type==="expense"){expense+=r.amount;categories[r.category||"Other"]=(categories[r.category||"Other"]||0)+r.amount;}if(k===pm&&r.type==="expense")prevExpense+=r.amount;});
+ let income=0,expense=0,prevExpense=0,prevIncome=0;const categories={};
+ D.records.forEach(r=>{const k=day(r).slice(0,7);if(k===m&&r.type==="income")income+=r.amount;if(k===m&&r.type==="expense"){expense+=r.amount;categories[r.category||"Other"]=(categories[r.category||"Other"]||0)+r.amount;}if(k===pm&&r.type==="expense")prevExpense+=r.amount;if(k===pm&&r.type==="income")prevIncome+=r.amount;});
  const top=Object.entries(categories).sort((a,b)=>b[1]-a[1])[0],over=D.budgets.filter(b=>{const used=b.cat==="Total"?expense:categories[b.cat]||0;return used>=b.limit;});
+ const dueSoon=(D.scheduled||[]).filter(s=>{if(!s.next||(s.total>0&&(s.done||0)>=s.total))return false;const days=Math.ceil((new Date(s.next+"T00:00:00")-new Date(localDate()+"T00:00:00"))/864e5);return days>=0&&days<=7;}).length;
  const tips=[];
- if(!D.records.length)tips.push("Add your first income or expense to unlock useful financial insights.");
- else if(income===0&&expense>0)tips.push("No income has been recorded this month. Add any missing income to get a clearer cash-flow picture.");
- else if(income>0&&expense>income)tips.push("Your recorded expenses are higher than income this month. Review non-essential spending and upcoming payments.");
- else if(income>0)tips.push(`Your recorded savings this month are ${fmt(Math.max(0,income-expense))} (${Math.round((income-expense)/income*100)}% of income).`);
- if(top)tips.push(`${top[0]} is your highest recorded spending category this month (${fmt(top[1])}).`);
- if(over.length)tips.push(`${over.length} budget${over.length>1?"s are":" is"} at or above the limit. Review the Plan tab.`);
- else if(prevExpense>0&&expense>0)tips.push(expense<prevExpense?`Spending is ${Math.round((prevExpense-expense)/prevExpense*100)}% lower than last month so far.`:`Spending is ${Math.round((expense-prevExpense)/prevExpense*100)}% higher than last month so far.`);
- $("#insights").innerHTML=tips.map(t=>`<li>${esc(t)}</li>`).join("")||"<li>Insights will appear as your financial activity grows.</li>";
+ const bn=lang==="bn";
+ if(!D.records.length)tips.push(bn?"প্রথম আয় বা খরচ যোগ করুন — তাহলেই স্মার্ট ইনসাইটস দেখা যাবে।":"Add your first income or expense to unlock useful financial insights.");
+ else if(income===0&&expense>0)tips.push(bn?"এই মাসে কোনো আয় রেকর্ড করা হয়নি। মিসিং আয় যোগ করলে ক্যাশ-ফ্লো স্পষ্ট হবে।":"No income has been recorded this month. Add any missing income to get a clearer cash-flow picture.");
+ else if(income>0&&expense>income)tips.push(bn?`এই মাসে খরচ আয়ের চেয়ে বেশি (${fmt(expense-income)} ${cur})। অপ্রয়োজনীয় খরচ কমান।`:`Your recorded expenses are higher than income this month by ${fmt(expense-income)}. Review non-essential spending.`);
+ else if(income>0){const sav=Math.max(0,income-expense),rate=Math.round(sav/income*100);tips.push(bn?`এই মাসের সঞ্চয়: ${fmt(sav)} (${rate}% আয়)।`:`Your recorded savings this month are ${fmt(sav)} (${rate}% of income).`);}
+ if(top)tips.push(bn?`এই মাসের সবচেয়ে বেশি খরচ: ${top[0]} (${fmt(top[1])})।`:`${top[0]} is your highest recorded spending category this month (${fmt(top[1])}).`);
+ if(over.length)tips.push(bn?`${over.length}টি বাজেট সীমা অতিক্রম করেছে বা সমান। Plan ট্যাব দেখুন।`:`${over.length} budget${over.length>1?"s are":" is"} at or above the limit. Review the Plan tab.`);
+ else if(prevExpense>0&&expense>0){const diff=Math.round(Math.abs(expense-prevExpense)/prevExpense*100);tips.push(expense<prevExpense?(bn?`এখন পর্যন্ত খরচ গত মাসের চেয়ে ${diff}% কম।`:`Spending is ${diff}% lower than last month so far.`):(bn?`এখন পর্যন্ত খরচ গত মাসের চেয়ে ${diff}% বেশি।`:`Spending is ${diff}% higher than last month so far.`));}
+ if(dueSoon>0)tips.push(bn?`আগামী ৭ দিনে ${dueSoon}টি নির্ধারিত পেমেন্ট আছে। Schedule ট্যাব চেক করুন।`:`You have ${dueSoon} scheduled payment${dueSoon>1?"s":""} due in the next 7 days. Check the Schedule tab.`);
+ if(prevIncome>0&&income>0&&income<prevIncome*0.7)tips.push(bn?"এই মাসের আয় গত মাসের তুলনায় উল্লেখযোগ্যভাবে কম। মিসিং আয় আছে কিনা দেখুন।":"Income this month is significantly lower than last month. Check for missing income entries.");
+ $("#insights").innerHTML=tips.map(t=>`<li>${esc(t)}</li>`).join("")||(bn?"<li>আরও লেনদেন যোগ হলে ইনসাইটস আপডেট হবে।</li>":"<li>Insights will appear as your financial activity grows.</li>");
 }
 const eff=r=>r.type==="income"?r.amount:-r.amount;
 async function apply(r,sign,fn){await runTransaction(db,async t=>{
@@ -337,7 +438,7 @@ async function createCloudBackup(kind="manual"){
 async function pruneCloudBackups(){const snap=await getDocs(query(ucol(CLOUD_BACKUPS),orderBy("createdAt","desc"))),complete=snap.docs.filter(d=>d.data().status==="complete"),keep=new Set(complete.slice(0,4).map(d=>d.id)),old=snap.docs.filter(d=>{const x=d.data();return (x.status==="complete"&&!keep.has(d.id))||x.status==="failed"||(x.status==="uploading"&&Date.now()-(x.createdAtMs||0)>864e5)});for(const d of old){const count=Math.max(0,Math.min(100000,Number(d.data().chunkCount)||0));for(let i=0;i<count;i+=450){const b=writeBatch(db);for(let j=i;j<Math.min(count,i+450);j++)b.delete(doc(collection(d.ref,"chunks"),String(j).padStart(6,"0")));await b.commit();}await deleteDoc(d.ref);}}
 async function maybeAutoCloudBackup(){if(autoBackupStarted||!uid||!navigator.onLine)return;autoBackupStarted=true;const lk="mw:bk:"+uid;if(Date.now()-(+localStorage.getItem(lk)||0)<30*864e5)return;try{const latest=await getDocs(query(ucol(CLOUD_BACKUPS),orderBy("createdAt","desc"),limit(1)));const d=latest.docs[0]?.data();if(d?.status==="complete"&&Date.now()-(d.createdAtMs||0)<30*864e5){localStorage.setItem(lk,d.createdAtMs||Date.now());return}const id=await createCloudBackup("automatic");localStorage.setItem(lk,Date.now());$("#cloudStatus").textContent="Automatic cloud backup completed · "+new Date().toLocaleString();}catch(e){$("#cloudStatus").textContent="Automatic backup not completed: "+(e.message||"Please try again later.");} }
 window.addEventListener("online",()=>{autoBackupStarted=false;maybeAutoCloudBackup()});
-$("#cloudBackup").onclick=async()=>{const b=$("#cloudBackup");b.disabled=true;$("#cloudStatus").textContent="Creating cloud backup…";try{const id=await createCloudBackup("manual");$("#cloudStatus").textContent="Cloud backup completed successfully.";alert("Cloud backup completed.");}catch(e){bad(e);$("#cloudStatus").textContent="Cloud backup failed: "+(e.message||e);}finally{b.disabled=false;}};
+$("#cloudBackup").onclick=async()=>{if(!isOnline()){alert(lang==="bn"?"ক্লাউড ব্যাকআপের জন্য ইন্টারনেট প্রয়োজন।":"Cloud backup requires an internet connection.");return;}const b=$("#cloudBackup");b.disabled=true;$("#cloudStatus").textContent=lang==="bn"?"ক্লাউড ব্যাকআপ তৈরি হচ্ছে…":"Creating cloud backup…";try{const id=await createCloudBackup("manual");$("#cloudStatus").textContent=lang==="bn"?"ক্লাউড ব্যাকআপ সফল হয়েছে।":"Cloud backup completed successfully.";alert(lang==="bn"?"ক্লাউড ব্যাকআপ সম্পন্ন।":"Cloud backup completed.");}catch(e){bad(e);$("#cloudStatus").textContent=(lang==="bn"?"ক্লাউড ব্যাকআপ ব্যর্থ: ":"Cloud backup failed: ")+(e.message||e);}finally{b.disabled=false;}};
 // Commit restore writes in bounded batches to stay below Firestore request-size limits.
 async function commitRestoreJobs(jobs){
  let i=0;
@@ -357,7 +458,7 @@ async function restoreLatestCloudBackup(){if(!uid||!navigator.onLine)return aler
  if(!confirm("Restore the latest cloud backup? Matching IDs will be overwritten; all existing items not present in this backup will remain. Your current data will not be deleted."))return;
  await commitRestoreJobs(jobs);if(typeof j.currency==="string"&&/^[A-Z]{3}$/.test(j.currency)){cur=j.currency;await setDoc(uref(),{currency:cur,onboarded:true},{merge:true});}alert("Cloud restore completed. Reloading your wallet.");location.reload();
 }
-$("#cloudRestore").onclick=()=>restoreLatestCloudBackup().catch(bad);
+$("#cloudRestore").onclick=()=>{if(!isOnline()){alert(lang==="bn"?"ক্লাউড রিস্টোরের জন্য ইন্টারনেট প্রয়োজন।":"Cloud restore requires an internet connection.");return;}restoreLatestCloudBackup().catch(bad);};
 $("#rbtn").onclick=()=>$("#restore").click();
 $("#restore").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{
 const j=JSON.parse(await f.text()),allowed=["institutions","accounts","scheduled","budgets","records"];
@@ -465,8 +566,8 @@ if(sl.length>1)slT=setInterval(()=>{if(document.hidden)return;const w=box.client
 async function checkAccount(){const isSuperAdmin=auth.currentUser?.emailVerified===true&&(auth.currentUser?.email||"").toLowerCase()==="admin.moneytracker@gmail.com";$("#adminBtn").hidden=true;try{const pr=doc(db,"profiles",uid),[s,ban]=await Promise.all([getDoc(pr),getDoc(doc(db,"blockedUsers",uid))]),d=s.exists()?s.data():null;
 if((d&&d.blocked)||ban.exists()){alert("Your account has been suspended. Please contact the administrator.");localStorage.removeItem("mw:chk:"+uid);localStorage.removeItem("mw:adm:"+uid);signOut(auth);return}
 const em=auth.currentUser.email||"";
-if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.9.1"});}
-else if(Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.9.1"})}catch(e){}
+if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.11.0"});}
+else if(Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.11.0"})}catch(e){}
 if(isSuperAdmin){try{const ad=(await getDoc(doc(db,"admins",uid))).exists();$("#adminBtn").hidden=!ad;localStorage.setItem("mw:adm:"+uid,ad?"1":"0")}catch(e){$("#adminBtn").hidden=true}}else{$("#adminBtn").hidden=true;localStorage.removeItem("mw:adm:"+uid)}}
 let msgAt=0;async function loadMsgs(force){if(!force&&Date.now()-msgAt<60000)return;msgAt=Date.now();try{const s=await getDocs(query(collection(db,"messages"),where("uid","==",uid),limit(50))),l=s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||0));$("#myMsgs").innerHTML=l.map(m=>`<li><span>${esc(m.text)}<small>${m.createdAt?m.createdAt.toDate().toLocaleString():"sending"}${m.reply?", Admin reply: "+esc(m.reply):", awaiting reply"}</small></span></li>`).join("")||"<li>No messages yet.</li>"}catch(e){$("#myMsgs").innerHTML="<li>Messages are unavailable right now.</li>"}}
 $("#msgSend").onclick=async()=>{const t=$("#msgText").value.trim(),k="mwmsg:"+uid;if(!t)return alert("Write a message first.");if(Date.now()-(+localStorage.getItem(k)||0)<30000)return alert("Please wait a moment before sending another message.");try{await addDoc(collection(db,"messages"),{uid,email:auth.currentUser.email||"",text:t.slice(0,1000),status:"new",createdAt:serverTimestamp()});localStorage.setItem(k,Date.now());$("#msgText").value="";alert("Message sent to the admin.");loadMsgs(true)}catch(e){bad(e)}};
@@ -528,8 +629,8 @@ async function refreshStockPulsePortfolio(force=false){
  finally{stockPulseSyncBusy=false;drawStockPulsePanel();}
 }
 function drawStockPulsePanel(){const form=$("#spConnectForm"),controls=$("#spLinkedControls"),badge=$("#spLinkBadge");if(!form||!controls)return;const linked=!!stockAuth.currentUser;form.hidden=linked;controls.hidden=!linked; if(badge)badge.textContent=linked?"Connected · Read-only":"Not linked";if(linked){$("#spCurrentValue").textContent=stockPulseSnapshot?stockPulseMoney(stockPulseSnapshot.currentValue):"Not synced";if(cur!=="BDT")stockPulseStatus("StockPulse values are in BDT. Change Money Tracker currency to BDT before including them in Net Worth.",true);else if(stockPulseSnapshot?.missingPrices)stockPulseStatus("Some share prices are unavailable. Portfolio value is incomplete and is not added to Net Worth until all prices are available.",true);const detail=$("#spPortfolioDetails");if(detail&&stockPulseSnapshot){detail.innerHTML=`<div class="stockpulse-metrics"><div><small>Total investment</small><b>${stockPulseMoney(stockPulseSnapshot.investment)}</b></div><div><small>Unrealized P/L</small><b>${stockPulseMoney(stockPulseSnapshot.unrealizedPL)}</b></div><div><small>Realized P/L</small><b>${stockPulseMoney(stockPulseSnapshot.realizedPL)}</b></div></div><h4>Portfolios</h4><ul>${stockPulseSnapshot.portfolios.map(p=>`<li><span><b>${esc(p.name)}</b><small>${p.quantity.toLocaleString()} shares · Investment ${stockPulseMoney(p.investment)} · Realized P/L ${stockPulseMoney(p.realizedPL)}</small></span><strong>${stockPulseMoney(p.currentValue)}</strong></li>`).join("")}</ul><h4>Share details</h4><ul>${stockPulseSnapshot.stocks.map(x=>`<li><span><b>${esc(x.shareName)}</b><small>Qty ${x.quantity.toLocaleString()} · Avg buy ${stockPulseMoney(x.avgBuyPrice)} · Market ${x.currentPrice?stockPulseMoney(x.currentPrice):"Unavailable"}<br>Investment ${stockPulseMoney(x.investment)} · Unrealized P/L ${stockPulseMoney(x.unrealizedPL)}</small></span><strong>${stockPulseMoney(x.currentValue)}</strong></li>`).join("")}</ul><p class="hint">Realized P/L from sales history: ${stockPulseMoney(stockPulseSnapshot.realizedPL)}. ${stockPulseSnapshot.missingPrices?"Some share prices are unavailable; displayed portfolio value is incomplete.":"All held shares have a market price."}</p>`;}}}
-$("#spConnect")?.addEventListener("click",async()=>{const email=$("#spEmail").value.trim(),password=$("#spPassword").value;if(!email||!password)return stockPulseStatus("Enter your StockPulse email and password.",true);$("#spConnect").disabled=true;try{await si(stockAuth,email,password);try{localStorage.setItem("mw:sp-link:"+uid,JSON.stringify({email:stockAuth.currentUser.email||"",uid:stockAuth.currentUser.uid}));}catch(e){}$("#spPassword").value="";await refreshStockPulsePortfolio(true);if(stockPulseRefreshTimer)clearInterval(stockPulseRefreshTimer);stockPulseRefreshTimer=setInterval(()=>{if(!document.hidden&&uid)refreshStockPulsePortfolio(false);},5*60*1000);}catch(e){stockPulseStatus(e.message||"Could not connect StockPulse.",true);}finally{$("#spConnect").disabled=false;drawStockPulsePanel();}});
-$("#spRefresh")?.addEventListener("click",()=>refreshStockPulsePortfolio(true));
+$("#spConnect")?.addEventListener("click",async()=>{if(!isOnline())return stockPulseStatus(lang==="bn"?"StockPulse সংযোগের জন্য ইন্টারনেট প্রয়োজন।":"StockPulse connection requires internet.",true);const email=$("#spEmail").value.trim(),password=$("#spPassword").value;if(!email||!password)return stockPulseStatus(lang==="bn"?"StockPulse ইমেইল ও পাসওয়ার্ড দিন।":"Enter your StockPulse email and password.",true);$("#spConnect").disabled=true;try{await si(stockAuth,email,password);try{localStorage.setItem("mw:sp-link:"+uid,JSON.stringify({email:stockAuth.currentUser.email||"",uid:stockAuth.currentUser.uid}));}catch(e){}$("#spPassword").value="";await refreshStockPulsePortfolio(true);if(stockPulseRefreshTimer)clearInterval(stockPulseRefreshTimer);stockPulseRefreshTimer=setInterval(()=>{if(!document.hidden&&uid)refreshStockPulsePortfolio(false);},5*60*1000);}catch(e){stockPulseStatus(e.message||"Could not connect StockPulse.",true);}finally{$("#spConnect").disabled=false;drawStockPulsePanel();}});
+$("#spRefresh")?.addEventListener("click",()=>{if(!isOnline())return stockPulseStatus(lang==="bn"?"রিফ্রেশের জন্য ইন্টারনেট প্রয়োজন।":"Refresh requires internet.",true);refreshStockPulsePortfolio(true);});
 $("#spDisconnect")?.addEventListener("click",async()=>{if(!confirm("Disconnect StockPulse from this Money Tracker account?"))return;await signOut(stockAuth);stockPulseAccessToken=null;stockPulseSnapshot=null;stockPulseLastSync=0;try{localStorage.removeItem("mw:sp-snapshot:"+uid);localStorage.removeItem("mw:sp-link:"+uid);}catch(e){}draw();stockPulseStatus("StockPulse disconnected.");drawStockPulsePanel();});
 stockAuth.onAuthStateChanged(async user=>{if(user&&uid){try{const link=JSON.parse(localStorage.getItem("mw:sp-link:"+uid)||"null");if(!link||link.uid!==user.uid){drawStockPulsePanel();return;}const cached=JSON.parse(localStorage.getItem("mw:sp-snapshot:"+uid)||"null");if(cached){stockPulseSnapshot=cached;stockPulseSnapshot.stale=true;draw();}await refreshStockPulsePortfolio(false);if(stockPulseRefreshTimer)clearInterval(stockPulseRefreshTimer);stockPulseRefreshTimer=setInterval(()=>{if(!document.hidden&&uid)refreshStockPulsePortfolio(false);},5*60*1000);}catch(e){stockPulseStatus(e.message||"Unable to restore StockPulse connection.",true);}}else if(!user){if(stockPulseRefreshTimer)clearInterval(stockPulseRefreshTimer);stockPulseSnapshot=null;stockPulseAccessToken=null;draw();}drawStockPulsePanel();});
 
