@@ -1,12 +1,18 @@
 # Money Tracker
 
-**Release:** 2.12.0 Offline-first Stability Update
+**Release:** 2.13.0 Premium UI + Offline-first Stability Update
 
 Money Tracker is an English-language personal finance PWA with accounts, income, expenses, transfers, budgets, savings goals, scheduled payments, reports, exports, Smart Financial Insights, cloud backup/restore and an admin dashboard.
 
 **Stack:** HTML, CSS, JavaScript modules, Firebase Authentication, Cloud Firestore, optional read-only StockPulse Firebase/Supabase portfolio retrieval, Cloudflare Workers static assets.
 
-## 2.12.0 Offline-first Stability Update
+## 2.13.0 Premium UI + Offline-first Stability Update
+
+- Refined the visual system across dashboard, cards, forms, navigation, account panels, reports and Zakat for a consistent premium mobile-first experience.
+- Improved responsive spacing, touch feedback, focus visibility, safe-area spacing and reduced-motion behavior.
+- No transaction, account, Firebase, StockPulse, offline queue or data model changes.
+
+### Offline-first stability carried forward
 
 - Added offline-safe transaction create/edit using Firestore write batches and atomic balance increments; queued writes sync when connectivity returns.
 - Added a live sync indicator for pending writes, cached data and fully synchronized state.
@@ -14,7 +20,7 @@ Money Tracker is an English-language personal finance PWA with accounts, income,
 - Fixed Savings Goal creation so fields clear only after Firestore accepts the write; failed saves retain the entered values and show an error.
 - Firestore persistent local cache remains enabled. Previously synchronized data can be viewed offline; users must sign in at least once online on that device before offline access is available.
 - Network-only operations (authentication for a new session, cloud backup/restore, StockPulse connect/refresh and admin messaging) still require internet.
-- Service-worker cache advanced to `mw-v36`; profile version marker set to `2.12.0`.
+- Service-worker cache advanced to `mw-v37`; profile version marker set to `2.13.0`.
 - Existing Firestore collection names/document IDs, user data, Firebase project, StockPulse read-only behavior and Android package ID are unchanged. No data migration or Firestore Rules change is required.
 
 ## 2.11.0 Strong Offline Mode
@@ -85,7 +91,7 @@ Money Tracker is an English-language personal finance PWA with accounts, income,
 
 ## Deploy
 
-Push the source to the connected GitHub branch. Cloudflare Workers should deploy the static assets from `wrangler.jsonc`. Users receive web changes the next time the hosted app is opened; the service-worker cache namespace is advanced for each release (currently `mw-v32`).
+Push the source to the connected GitHub branch. Cloudflare Workers should deploy the static assets from `wrangler.jsonc`. Users receive web changes the next time the hosted app is opened; the service-worker cache namespace is advanced for each release (currently `mw-v37`).
 
 ## Android
 

@@ -1,11 +1,17 @@
-# Money Tracker 2.12.0
+# Money Tracker 2.13.0
 
-## Version 2.12.0 — Offline-first Stability Update
+## Version 2.13.0 — Premium UI + Offline-first Stability
+- Product-wide premium visual refinement with responsive mobile layouts, clearer controls, stronger focus states and touch feedback.
+- Retained the 2.12.0 offline-first behavior and existing data model.
+- Service-worker cache `mw-v37`; profile `2.13.0`.
+
+
+## Version 2.13.0 — Offline-first Stability Update
 - Offline-safe transaction create/edit using Firestore write batches and atomic balance increments.
 - Live sync status indicator for pending writes and cached data.
 - Scheduled payment processing pauses offline and resumes after reconnect.
 - Fixed Goal Save behavior; failed writes preserve or restore the entered form values.
-- Service-worker cache `mw-v36`, profile `2.12.0`.
+- Service-worker cache `mw-v37`, profile `2.13.0`.
 - No Firestore schema migration or rules change; existing data and Android package ID are preserved.
 
 ## Version 2.11.0 — Strong Offline Mode
