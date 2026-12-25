@@ -1,6 +1,6 @@
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword as si,createUserWithEmailAndPassword as su,GoogleAuthProvider,signInWithPopup,signOut,sendPasswordResetEmail,deleteUser}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{initializeFirestore,getFirestore,persistentLocalCache,doc,getDoc,setDoc,addDoc,getDocs,updateDoc,deleteDoc,collection,query,orderBy,where,limit,startAfter,onSnapshot,runTransaction,serverTimestamp,Timestamp,writeBatch}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{initializeFirestore,getFirestore,persistentLocalCache,doc,getDoc,setDoc,addDoc,getDocs,updateDoc,deleteDoc,collection,query,orderBy,where,limit,startAfter,onSnapshot,runTransaction,serverTimestamp,Timestamp,writeBatch,increment}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import{firebaseConfig}from"./firebase-config.js";
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
 // StockPulse is connected as a separate Firebase project. Its source app is never modified.
@@ -57,6 +57,7 @@ function applyLang(){
  const ih=document.querySelector("#insights")?.previousElementSibling; // may not exist
  try{localStorage.setItem("mw-lang",lang)}catch(e){}
  if(typeof drawSmartInsights==="function"&&typeof D!=="undefined"&&D.records)drawSmartInsights();
+ if(typeof updateSyncStatus==="function")updateSyncStatus();
  const ot=$("#offlineText");if(ot&&typeof isOnline==="function"&&!isOnline()&&typeof offlineMsg==="function")ot.textContent=offlineMsg();
 }
 
@@ -88,15 +89,25 @@ const ACCOUNT_META_FIELDS={
 const CATS=["Food","Groceries","Dining","Transport","Fuel","Vehicle maintenance","Bills","Utilities","Phone & Internet","Rent","Home maintenance","Shopping","Health","Education","Family & Kids","Personal care","Entertainment","Travel","Subscriptions","Insurance","Taxes","Fees & Charges","Gifts & Charity","Business","Debt repayment","Savings","Salary","Interest & Profit","Other"],EXTRA=["categories","debts","goals","zakatAssets","zakatSettings","zakatHistory"],bad=e=>alert(e.message||e);
 let dueBusy=0,dueAt=0,cfg=null,slT=null,back=6,recSub=null,recCursor=null,recFirstCursor=null,recOlder=[],recHasMore=false,recLoading=false,recPaged=false,recFrom=null,lim=50,fr=[],ea=null,es=null,ed=null,uid,cur="BDT",D={institutions:[],accounts:[],records:[],scheduled:[],budgets:[],categories:[],debts:[],goals:[],zakatAssets:[],zakatSettings:[],zakatHistory:[]},L={},subs=[],due=0,autoBackupStarted=false;
 const show=id=>["auth","onboard","app"].forEach(s=>$("#"+s).hidden=s!==id);
-const uref=(...p)=>doc(db,"users",uid,...p),ucol=n=>collection(db,"users",uid,n),add=(n,d)=>addDoc(ucol(n),{...d,createdAt:serverTimestamp()}).catch(bad);
+const uref=(...p)=>doc(db,"users",uid,...p),ucol=n=>collection(db,"users",uid,n),add=(n,d)=>{const pending=addDoc(ucol(n),{...d,createdAt:serverTimestamp()});if(!isOnline()){pending.catch(bad);return Promise.resolve({queuedOffline:true})}return pending};
 const cred=()=>[auth,$("#email").value.trim(),$("#pass").value],err=e=>$("#err").textContent=e.message;
 $("#login").onclick=()=>si(...cred()).catch(err);$("#signup").onclick=()=>su(...cred()).catch(err);
 $("#google").onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(err);$("#out").onclick=()=>signOut(auth);
 onAuthStateChanged(auth,async u=>{subs.forEach(f=>f());subs=[];L={};due=0;autoBackupStarted=false;if(!u){show("auth");if(stockAuth.currentUser)signOut(stockAuth).catch(()=>{});return;}uid=u.uid;try{const linked=JSON.parse(localStorage.getItem("mw:sp-link:"+uid)||"null");if(stockAuth.currentUser&&(!linked||linked.uid!==stockAuth.currentUser.uid))await signOut(stockAuth);else if(stockAuth.currentUser&&linked?.uid===stockAuth.currentUser.uid){const cached=JSON.parse(localStorage.getItem("mw:sp-snapshot:"+uid)||"null");if(cached){stockPulseSnapshot=cached;stockPulseSnapshot.stale=true;}}let p=null;try{p=JSON.parse(localStorage.getItem("mw:p:"+uid))}catch(e){}if(!p){p=(await getDoc(uref())).data();if(p?.onboarded)localStorage.setItem("mw:p:"+uid,JSON.stringify({onboarded:true,currency:p.currency||"BDT"}))}if(!p?.onboarded)return show("onboard");cur=p.currency||"BDT";run();lock();}catch(e){show("auth");err(e)}});
 $("#start").onclick=async()=>{try{cur=$("#cur").value.trim().toUpperCase()||"BDT";await setDoc(uref(),{currency:cur,onboarded:true});run();tab("acc");}catch(e){bad(e)}};
-const sub=(n,q)=>subs.push(onSnapshot(q||ucol(n),s=>{D[n]=s.docs.map(d=>({id:d.id,...d.data()}));L[n]=1;draw();}));
+const syncMeta={};
+function updateSyncStatus(){
+ const el=$("#syncStatus");if(!el)return;
+ const pending=Object.values(syncMeta).some(x=>x.pending);
+ const cached=Object.values(syncMeta).some(x=>x.fromCache);
+ if(!isOnline())el.textContent=lang==="bn"?"অফলাইন · পরিবর্তন ফোনে সংরক্ষিত":"Offline · changes saved on this device";
+ else if(pending)el.textContent=lang==="bn"?"সিঙ্ক হচ্ছে…":"Syncing changes…";
+ else if(cached)el.textContent=lang==="bn"?"ক্যাশ করা তথ্য · সিঙ্কের অপেক্ষায়":"Cached data · waiting to sync";
+ else el.textContent=lang==="bn"?"সব পরিবর্তন সিঙ্ক হয়েছে":"All changes synced";
+}
+const sub=(n,q)=>subs.push(onSnapshot(q||ucol(n),{includeMetadataChanges:true},s=>{D[n]=s.docs.map(d=>({id:d.id,...d.data()}));L[n]=1;syncMeta[n]={pending:s.metadata.hasPendingWrites,fromCache:s.metadata.fromCache};updateSyncStatus();draw();},e=>{syncMeta[n]={pending:false,fromCache:true};updateSyncStatus();if(isOnline())bad(e);}));
 function run(){show("app");if(stockAuth.currentUser)refreshStockPulsePortfolio(false);$("#date").value=$("#sdate").value=localDate();["institutions","accounts","scheduled","budgets","categories","debts","goals","zakatAssets","zakatSettings","zakatHistory"].forEach(n=>sub(n));subRec();autoBackupStarted=false;setTimeout(()=>maybeAutoCloudBackup(),5000);loadSite();checkAccount();}
-function subRec(){recSub&&recSub();recOlder=[];recCursor=null;recFirstCursor=null;recHasMore=false;recPaged=false;const d=new Date();recFrom=new Date(d.getFullYear(),d.getMonth()-back+1,1);recSub=onSnapshot(query(ucol("records"),where("date",">=",Timestamp.fromDate(recFrom)),orderBy("date","desc"),limit(1000)),s=>{const first=s.docs.map(x=>({id:x.id,...x.data()})),firstCursor=s.docs.at(-1)||null;if(!recPaged||recFirstCursor?.id!==firstCursor?.id){recOlder=[];recPaged=false;recFirstCursor=firstCursor;recCursor=firstCursor;recHasMore=s.size===1000;}const ids=new Set(first.map(x=>x.id));D.records=[...first,...recOlder.filter(x=>!ids.has(x.id))];L.records=1;draw()});subs.push(recSub)}
+function subRec(){recSub&&recSub();recOlder=[];recCursor=null;recFirstCursor=null;recHasMore=false;recPaged=false;const d=new Date();recFrom=new Date(d.getFullYear(),d.getMonth()-back+1,1);recSub=onSnapshot(query(ucol("records"),where("date",">=",Timestamp.fromDate(recFrom)),orderBy("date","desc"),limit(1000)),{includeMetadataChanges:true},s=>{syncMeta.records={pending:s.metadata.hasPendingWrites,fromCache:s.metadata.fromCache};updateSyncStatus();const first=s.docs.map(x=>({id:x.id,...x.data()})),firstCursor=s.docs.at(-1)||null;if(!recPaged||recFirstCursor?.id!==firstCursor?.id){recOlder=[];recPaged=false;recFirstCursor=firstCursor;recCursor=firstCursor;recHasMore=s.size===1000;}const ids=new Set(first.map(x=>x.id));D.records=[...first,...recOlder.filter(x=>!ids.has(x.id))];L.records=1;draw()});subs.push(recSub)}
 async function loadOlderRecords(){if(recLoading)return;recLoading=true;$("#more").disabled=true;$("#more").textContent="Loading older records…";try{if(recHasMore&&recCursor){recPaged=true;const s=await getDocs(query(ucol("records"),where("date",">=",Timestamp.fromDate(recFrom)),orderBy("date","desc"),startAfter(recCursor),limit(1000)));const page=s.docs.map(x=>({id:x.id,...x.data()})),ids=new Set(D.records.map(x=>x.id));recOlder.push(...page.filter(x=>!ids.has(x.id)));if(s.docs.length)recCursor=s.docs.at(-1);recHasMore=s.size===1000;D.records=[...D.records,...page.filter(x=>!ids.has(x.id))];}else if(back<240){back+=3;subRec();}}catch(e){bad(e)}finally{recLoading=false;$("#more").disabled=false;draw()}}
 const themeModes=["auto","light","dark"];
 function applyTheme(mode){
@@ -116,7 +127,7 @@ applyLang();
  * Firestore persistentLocalCache already queues writes offline.
  * This layer adds clear UX, guards pure-network actions, and improves SW recovery.
  */
-const NET_ONLY_IDS=["cloudBackup","cloudRestore","spConnect","spRefresh","adminBtn","google"];
+const NET_ONLY_IDS=["cloudBackup","cloudRestore","spConnect","spRefresh","adminBtn","google","msgSend"];
 function isOnline(){return navigator.onLine!==false}
 function offlineMsg(){
   return lang==="bn"
@@ -131,6 +142,7 @@ function setOfflineUI(off){
   const ban=$("#offlineBanner"),txt=$("#offlineText");
   if(ban){ban.hidden=!off;if(txt)txt.textContent=offlineMsg()}
   NET_ONLY_IDS.forEach(id=>{const el=$("#"+id);if(el){el.classList.add("net-only");el.disabled=!!off||el.dataset.forceDisabled==="1"}});
+  updateSyncStatus();
   // StockPulse connect form fields
   ["spEmail","spPassword"].forEach(id=>{const el=$("#"+id);if(el)el.disabled=!!off});
 }
@@ -141,6 +153,7 @@ function onConnectivityChange(){
     toast(onlineMsg());
     // Retry auto backup and StockPulse refresh when connectivity returns
     if(uid){
+      runDue().catch(bad);updateSyncStatus();
       autoBackupStarted=false;
       setTimeout(()=>maybeAutoCloudBackup(),2000);
       if(stockAuth.currentUser)setTimeout(()=>refreshStockPulsePortfolio(false),1500);
@@ -232,13 +245,25 @@ function drawSmartInsights(){
  $("#insights").innerHTML=tips.map(t=>`<li>${esc(t)}</li>`).join("")||(bn?"<li>আরও লেনদেন যোগ হলে ইনসাইটস আপডেট হবে।</li>":"<li>Insights will appear as your financial activity grows.</li>");
 }
 const eff=r=>r.type==="income"?r.amount:-r.amount;
-async function apply(r,sign,fn){await runTransaction(db,async t=>{
-const s=await Promise.all([r.accountId,...(r.type==="transfer"?[r.toAccountId]:[])].map(i=>t.get(uref("accounts",i))));
-if(s.some(x=>!x.exists()))throw new Error("The selected account no longer exists. Refresh and try again.");
-const first=s[0].data().balance+sign*eff(r);if(!Number.isSafeInteger(first))throw new Error("This transaction would exceed the supported balance range.");
-t.update(s[0].ref,{balance:first});if(s[1]){const second=s[1].data().balance-sign*eff(r);if(!Number.isSafeInteger(second))throw new Error("This transaction would exceed the supported balance range.");t.update(s[1].ref,{balance:second});}fn(t);});}
+async function apply(r,sign,fn){
+ const ids=[r.accountId,...(r.type==="transfer"?[r.toAccountId]:[])],local=ids.map(id=>D.accounts.find(a=>a.id===id));
+ if(local.some(a=>!a))throw new Error("The selected account is not available in the local data. Connect to the internet and refresh first.");
+ if(!isOnline()){
+  const deltas=[sign*eff(r),...(r.type==="transfer"?[-sign*eff(r)]:[])];
+  local.forEach((a,i)=>{if(!Number.isSafeInteger((Number(a.balance)||0)+deltas[i]))throw new Error("This transaction would exceed the supported balance range.")});
+  const batch=writeBatch(db);ids.forEach((id,i)=>batch.update(uref("accounts",id),{balance:increment(deltas[i])}));fn(batch);batch.commit().catch(bad);return;
+ }
+ await runTransaction(db,async t=>{
+  const snaps=await Promise.all(ids.map(i=>t.get(uref("accounts",i))));
+  if(snaps.some(x=>!x.exists()))throw new Error("The selected account no longer exists. Refresh and try again.");
+  const deltas=[sign*eff(r),...(r.type==="transfer"?[-sign*eff(r)]:[])];
+  snaps.forEach((snap,i)=>{const next=snap.data().balance+deltas[i];if(!Number.isSafeInteger(next))throw new Error("This transaction would exceed the supported balance range.");t.update(snap.ref,{balance:next})});
+  fn(t);
+ });
+}
 const adv=(d,f)=>{const [yy,mm,dd]=d.split("-").map(Number);if(f==="weekly"){const x=new Date(Date.UTC(yy,mm-1,dd+7));return x.toISOString().slice(0,10);}const addMonths=f==="quarterly"?3:f==="yearly"?12:1;const first=new Date(Date.UTC(yy,mm-1+addMonths,1));const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();return new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth(),Math.min(dd,last))).toISOString().slice(0,10)};
 async function runDue(){
+if(!isOnline())return;
 const today=localDate();
 for(const s of D.scheduled){
  let n=s.next,k=0;
@@ -289,10 +314,20 @@ const bars=()=>{
 const trend=()=>{const ms=lastMonths(12),nw=D.accounts.reduce((s,a)=>s+a.balance,0),v=ms.map(k=>nw-D.records.reduce((s,r)=>r.type!=="transfer"&&day(r).slice(0,7)>k?s+eff(r):s,0)),mn=Math.min(...v),mx=Math.max(...v),y=x=>105-(x-mn)/((mx-mn)||1)*85;
 return`<svg class="ch" viewBox="0 0 300 135" role="img" aria-label="Net worth trend"><polyline fill="none" stroke="#0f766e" stroke-width="2" points="${v.map((x,i)=>(10+i*25.4).toFixed(1)+","+y(x).toFixed(1)).join(" ")}"/><text x="10" y="12" font-size="9">${fmt(mx)}</text><text x="10" y="118" font-size="9">${fmt(mn)}</text><text x="10" y="131" font-size="9">${ms[0]}</text><text x="290" y="131" font-size="9" text-anchor="end">${ms[11]}</text></svg>`};
 const charts=X=>`<h3>Expense by category</h3>${donut(Object.entries(X).sort((a,b)=>b[1]-a[1]))}<h3>Income vs expense, last 6 months</h3>${bars()}<h3>Net worth trend, 12 months</h3>${trend()}<h3>Assets by account type</h3>${donut(Object.entries(D.accounts.filter(a=>a.balance>0).reduce((o,a)=>(o[a.type||"Other"]=(o[a.type||"Other"]||0)+a.balance,o),{})).sort((a,b)=>b[1]-a[1]))}`;
-async function applyEdit(old,nw,id){await runTransaction(db,async t=>{const dx={},ad=(r,s)=>{dx[r.accountId]=(dx[r.accountId]||0)+s*eff(r);if(r.type==="transfer")dx[r.toAccountId]=(dx[r.toAccountId]||0)-s*eff(r)};ad(old,-1);ad(nw,1);
-const ids=Object.keys(dx),sn=await Promise.all(ids.map(i=>t.get(uref("accounts",i))));
-sn.forEach((s,k)=>{if(!s.exists())throw new Error("An account used by this record no longer exists.");const b=s.data().balance+dx[ids[k]];if(!Number.isSafeInteger(b))throw new Error("Balance out of range.");t.update(s.ref,{balance:b})});
-t.set(uref("records",id),{...nw,...(old.createdAt?{createdAt:old.createdAt}:{})})})}
+async function applyEdit(old,nw,id){
+ const dx={},ad=(r,sign)=>{dx[r.accountId]=(dx[r.accountId]||0)+sign*eff(r);if(r.type==="transfer")dx[r.toAccountId]=(dx[r.toAccountId]||0)-sign*eff(r)};ad(old,-1);ad(nw,1);
+ const ids=Object.keys(dx),local=ids.map(i=>D.accounts.find(a=>a.id===i));
+ if(local.some(a=>!a))throw new Error("An account used by this record is not available locally. Connect and refresh first.");
+ if(!isOnline()){
+  local.forEach((a,k)=>{if(!Number.isSafeInteger((Number(a.balance)||0)+dx[ids[k]]))throw new Error("Balance out of range.")});
+  const batch=writeBatch(db);ids.forEach((accountId,k)=>batch.update(uref("accounts",accountId),{balance:increment(dx[accountId])}));
+  batch.set(uref("records",id),{...nw,...(old.createdAt?{createdAt:old.createdAt}:{})});batch.commit().catch(bad);return;
+ }
+ await runTransaction(db,async t=>{const sn=await Promise.all(ids.map(i=>t.get(uref("accounts",i))));
+  sn.forEach((snap,k)=>{if(!snap.exists())throw new Error("An account used by this record no longer exists.");const b=snap.data().balance+dx[ids[k]];if(!Number.isSafeInteger(b))throw new Error("Balance out of range.");t.update(snap.ref,{balance:b})});
+  t.set(uref("records",id),{...nw,...(old.createdAt?{createdAt:old.createdAt}:{})});
+ });
+}
 let er=null;
 function editRec(r){er=r.id;$("#fromSearch").value=$("#toSearch").value="";$("#type").value=r.type;$("#type").onchange();$("#amt").value=r.amount/100;$("#from").value=r.accountId;if(r.toAccountId)$("#to").value=r.toAccountId;if(r.category)$("#cat").value=r.category;$("#date").value=day(r);$("#note").value=r.note||"";$("#save").textContent="Update record";$("#rcancel").hidden=false;scrollTo(0,0)}
 const endRec=()=>{er=null;$("#amt").value=$("#note").value="";$("#date").value=localDate();$("#save").textContent="Save record";$("#rcancel").hidden=true};
@@ -486,7 +521,7 @@ if(type==="transfer"&&$("#from").value===$("#to").value)return alert("Choose two
 const r={type,amount,accountId:$("#from").value,category:type==="transfer"?"":$("#cat").value,note:$("#note").value,date:Timestamp.fromDate(new Date($("#date").value))};
 if(type==="transfer")r.toAccountId=$("#to").value;
 (er?applyEdit(D.records.find(x=>x.id===er),r,er):apply(r,1,t=>t.set(doc(ucol("records")),{...r,createdAt:serverTimestamp()}))).then(endRec).catch(bad);};
-$("#addInst").onclick=()=>{if($("#iname").value.trim())add("institutions",{name:$("#iname").value.trim(),kind:$("#ikind").value}).then(()=>$("#iname").value="")};
+$("#addInst").onclick=()=>{if($("#iname").value.trim())add("institutions",{name:$("#iname").value.trim(),kind:$("#ikind").value}).then(()=>$("#iname").value="").catch(bad)};
 function updateLiabilityFields(){
  const type=$("#atype").value,debt=DEBT.includes(type),fields=ACCOUNT_META_FIELDS[type]||[];
  $("#liabilityFields").hidden=!debt;$("#aMonthlyWrap").hidden=!debt||$("#aliabilityTerm").value!=="long";
@@ -526,16 +561,16 @@ Promise.resolve(ea?updateDoc(uref("accounts",ea),d):add("accounts",d)).then(endA
 $("#addSch").onclick=()=>{const a=cents($("#samt").value);if(a<=0||!$("#sname").value.trim()||(!$("#sfrom").value&&!$("#sto").value)||$("#sfrom").value===$("#sto").value||!$("#sdate").value)return alert("Enter a name, an amount, a next due date, and different From and To accounts (leave From empty for income, To empty for an expense).");
 const d={name:$("#sname").value.trim(),amount:a,fromId:$("#sfrom").value,toId:$("#sto").value,cat:$("#scat").value,freq:$("#sfreq").value,next:$("#sdate").value,total:Math.max(0,parseInt($("#stotal").value)||0),done:Math.max(0,parseInt($("#sdone").value)||0)};
 Promise.resolve(es?updateDoc(uref("scheduled",es),d):add("scheduled",d)).then(endSch).catch(bad)};
-$("#addBud").onclick=()=>{const l=cents($("#blim").value),ex=D.budgets.find(b=>b.cat===$("#bcat").value);if(l>0)Promise.resolve(ex?updateDoc(uref("budgets",ex.id),{limit:l}):add("budgets",{cat:$("#bcat").value,limit:l})).then(()=>$("#blim").value="")};
+$("#addBud").onclick=()=>{const l=cents($("#blim").value),ex=D.budgets.find(b=>b.cat===$("#bcat").value);if(l>0)Promise.resolve(ex?updateDoc(uref("budgets",ex.id),{limit:l}):add("budgets",{cat:$("#bcat").value,limit:l})).then(()=>$("#blim").value="").catch(bad)};
 $("#forgot").onclick=()=>{const m=$("#email").value.trim();if(!m)return err({message:"Enter your email above first."});sendPasswordResetEmail(auth,m).then(()=>err({message:"Password reset email sent. Check your inbox and spam folder."})).catch(err)};
 $("#pwreset").onclick=()=>auth.currentUser?.email&&sendPasswordResetEmail(auth,auth.currentUser.email).then(()=>alert("Password reset email sent.")).catch(bad);
 $("#setb").onclick=()=>{tab("set");loadMsgs()};$("#more").onclick=()=>{if(fr.length>lim){lim+=50;draw();}else loadOlderRecords()};
-$("#addCat").onclick=()=>{const n=$("#cname").value.trim();if(!n||cats().some(c=>c.toLowerCase()===n.toLowerCase()))return alert("Enter a new category name.");add("categories",{name:n}).then(()=>$("#cname").value="")};
+$("#addCat").onclick=()=>{const n=$("#cname").value.trim();if(!n||cats().some(c=>c.toLowerCase()===n.toLowerCase()))return alert("Enter a new category name.");add("categories",{name:n}).then(()=>$("#cname").value="").catch(bad)};
 $("#delAll").onclick=async()=>{if(prompt("This permanently deletes your account and ALL your data. Type DELETE to confirm.")!=="DELETE")return;const u=auth.currentUser;if(Date.now()-new Date(u.metadata.lastSignInTime)>4*60*1000)return alert("For security, sign out, sign in again, then retry within a few minutes.");
 try{subs.forEach(f=>f());subs=[];const cloud=await getDocs(ucol(CLOUD_BACKUPS));for(const backup of cloud.docs){const count=Math.max(0,Math.min(100000,Number(backup.data().chunkCount)||0));for(let i=0;i<count;i+=450){const b=writeBatch(db);for(let j=i;j<Math.min(count,i+450);j++)b.delete(doc(collection(backup.ref,"chunks"),String(j).padStart(6,"0")));await b.commit()}await deleteDoc(backup.ref)}for(const n of[...NAMES,...EXTRA]){const s=await getDocs(ucol(n));for(let i=0;i<s.docs.length;i+=450){const b=writeBatch(db);s.docs.slice(i,i+450).forEach(d=>b.delete(d.ref));await b.commit()}}try{const ms=await getDocs(query(collection(db,"messages"),where("uid","==",uid),limit(50)));for(const d of ms.docs)await deleteDoc(d.ref)}catch(e){}try{await deleteDoc(doc(db,"profiles",uid))}catch(e){}await deleteDoc(uref());await deleteUser(u);Object.keys(localStorage).filter(k=>k.startsWith("mw")&&k.includes(uid)).forEach(k=>localStorage.removeItem(k));alert("Your account and data were deleted.")}catch(e){bad(e)}};
 let tt;const toast=(m,undo)=>{const e=$("#toast");e.innerHTML=esc(m)+(undo?' <button id="undo">Undo</button>':"");e.hidden=false;if(undo)$("#undo").onclick=()=>{e.hidden=true;undo()};clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,7000)};
 const bump=(col,id,field,cap,label)=>{const it=D[col].find(x=>x.id===id),v=cents(prompt(label));if(v<=0)return;updateDoc(uref(col,id),{[field]:Math.min(cap(it),it[field]+v)}).catch(bad)};
-$("#addGoal").onclick=()=>{const t=cents($("#gtarget").value),n=$("#gname").value.trim();if(!n||t<=0)return alert("Enter a goal name and a target amount.");add("goals",{name:n,target:t,saved:0}).then(()=>{$("#gname").value=$("#gtarget").value=""})};
+$("#addGoal").onclick=async()=>{const target=cents($("#gtarget").value),name=$("#gname").value.trim(),button=$("#addGoal");if(!name||target<=0)return alert("Enter a goal name and a target amount.");button.disabled=true;try{const pending=addDoc(ucol("goals"),{name,target,saved:0,createdAt:serverTimestamp()});if(!isOnline()){pending.catch(e=>{if(!$("#gname").value&&!$("#gtarget").value){$("#gname").value=name;$("#gtarget").value=String(target/100);}bad(e)});$("#gname").value=$("#gtarget").value="";toast("Goal saved on this device. It will sync when you are online.");}else{await pending;$("#gname").value=$("#gtarget").value="";toast("Goal saved.");}}catch(e){bad(e)}finally{button.disabled=false;}};
 function editDebt(d){ed=d.id;$("#dwho").value=d.person||"";$("#ddir").value=d.dir||"lent";$("#damt").value=Math.max(0,(Number(d.amount)||0)-(Number(d.paid)||0))/100;$("#dnote").value=d.note||"";$("#dterm").value=d.repaymentTerm||"short";$("#dMonthlyPayment").value=d.monthlyPaymentCents?String(d.monthlyPaymentCents/100):"";updateDebtFields();$("#addDebt").textContent="Update debt";$("#dcancel").hidden=false;scrollTo(0,0)}
 function endDebt(){$("#dwho").value=$("#damt").value=$("#dnote").value=$("#dMonthlyPayment").value="";$("#dterm").value="short";ed=null;$("#addDebt").textContent="Add";$("#dcancel").hidden=true;updateDebtFields()}
 function updateDebtFields(){const borrowed=$("#ddir").value==="borrowed";$("#dRepayFields").hidden=!borrowed;$("#dMonthlyWrap").hidden=!borrowed||$("#dterm").value!=="long";}
@@ -566,8 +601,8 @@ if(sl.length>1)slT=setInterval(()=>{if(document.hidden)return;const w=box.client
 async function checkAccount(){const isSuperAdmin=auth.currentUser?.emailVerified===true&&(auth.currentUser?.email||"").toLowerCase()==="admin.moneytracker@gmail.com";$("#adminBtn").hidden=true;try{const pr=doc(db,"profiles",uid),[s,ban]=await Promise.all([getDoc(pr),getDoc(doc(db,"blockedUsers",uid))]),d=s.exists()?s.data():null;
 if((d&&d.blocked)||ban.exists()){alert("Your account has been suspended. Please contact the administrator.");localStorage.removeItem("mw:chk:"+uid);localStorage.removeItem("mw:adm:"+uid);signOut(auth);return}
 const em=auth.currentUser.email||"";
-if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.11.1"});}
-else if(Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.11.1"})}catch(e){}
+if(!d){await setDoc(pr,{email:em,createdAt:serverTimestamp(),lastSeen:serverTimestamp(),blocked:false,note:"",appVersion:"2.12.0"});}
+else if(d.appVersion!=="2.12.0"||Date.now()-(d.lastSeen?.toMillis?.()||0)>24*3600*1000)await updateDoc(pr,{lastSeen:serverTimestamp(),email:em,appVersion:"2.12.0"})}catch(e){}
 if(isSuperAdmin){try{const ad=(await getDoc(doc(db,"admins",uid))).exists();$("#adminBtn").hidden=!ad;localStorage.setItem("mw:adm:"+uid,ad?"1":"0")}catch(e){$("#adminBtn").hidden=true}}else{$("#adminBtn").hidden=true;localStorage.removeItem("mw:adm:"+uid)}}
 let msgAt=0;async function loadMsgs(force){if(!force&&Date.now()-msgAt<60000)return;msgAt=Date.now();try{const s=await getDocs(query(collection(db,"messages"),where("uid","==",uid),limit(50))),l=s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||0));$("#myMsgs").innerHTML=l.map(m=>`<li><span>${esc(m.text)}<small>${m.createdAt?m.createdAt.toDate().toLocaleString():"sending"}${m.reply?", Admin reply: "+esc(m.reply):", awaiting reply"}</small></span></li>`).join("")||"<li>No messages yet.</li>"}catch(e){$("#myMsgs").innerHTML="<li>Messages are unavailable right now.</li>"}}
 $("#msgSend").onclick=async()=>{const t=$("#msgText").value.trim(),k="mwmsg:"+uid;if(!t)return alert("Write a message first.");if(Date.now()-(+localStorage.getItem(k)||0)<30000)return alert("Please wait a moment before sending another message.");try{await addDoc(collection(db,"messages"),{uid,email:auth.currentUser.email||"",text:t.slice(0,1000),status:"new",createdAt:serverTimestamp()});localStorage.setItem(k,Date.now());$("#msgText").value="";alert("Message sent to the admin.");loadMsgs(true)}catch(e){bad(e)}};
